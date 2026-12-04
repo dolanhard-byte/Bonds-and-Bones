@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Atlas de la deuda</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0a0612">
+<meta name="description" content="Mapamundi interactivo de la deuda pública y los bonos del Estado, en forma de juego arcade.">
+<link rel="icon" href="/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon-512.png">
+<meta property="og:title" content="Atlas de la deuda">
+<meta property="og:description" content="Deuda pública, deuda/PIB y bonos del Estado de todo el mundo, en un juego arcade.">
+<meta property="og:image" content="/og.png">
+<script type="application/json" id="claude-artifacts-manifest">{"permissions":[]}</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&family=Press+Start+2P&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a board game about sovereign money — playful chrome, exact numbers underneath.
+   IDEA: you are rated like a sovereign borrower: you climb from C to AAA notch by notch, then restructure for prestige.
+   PICTURE: the choropleth board, a rating-badge HUD, a daily challenge, four minigames, the rating ladder and a live leaderboard.
+   COLOUR and TYPE: white board, ink borders with hard offset shadows, signal green for wins, sunny yellow for XP, coral for misses; Space Grotesk + Inter.
+   LAYOUT: HUD hero, board + country sheet, daily + games, ladder, leaderboard, badges, ledger, notes. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d110f);--ink:light-dark(#0b0b10,#eef2ef);--mute:light-dark(#596060,#9ea7a2);--line:light-dark(#dfe3e1,#2a3530);--soft:light-dark(#f3f6f4,#151c18);--green:#00a862;--gd:light-dark(#007a47,#3ddc97);--y:#ffd23f;--coral:#ff5a4e;--cd:light-dark(#c4372d,#ff8077);--mist:light-dark(#e6f8ef,#0f2a1e);--nod:light-dark(#e6e9e7,#232b27);--stroke:light-dark(#ffffff,#0d110f);--sh:4px 4px 0 var(--ink)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif}
+.band{padding:clamp(24px,4vw,52px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px}
+.box{border:2px solid var(--ink);border-radius:14px;box-shadow:var(--sh);background:var(--bg)}
+.btn{min-height:44px;padding:0 16px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);cursor:pointer;font-weight:600;box-shadow:3px 3px 0 var(--ink);transition:transform .08s,box-shadow .08s}
+.btn:hover{transform:translate(-1px,-1px);box-shadow:4px 4px 0 var(--ink)}
+.btn:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink)}
+.btn.pri{background:var(--green);color:#04140c}
+.btn.gold{background:var(--y);color:#0b0b10}
+.btn:disabled{opacity:.45;cursor:default;transform:none;box-shadow:3px 3px 0 var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}}
+</style>
+</head>
+<body>
+
+<style>
+.hero{background:var(--green);color:#04140c;border-bottom:2px solid #04140c}
+.htop{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:28px;align-items:end}
+@media(max-width:880px){.htop{grid-template-columns:minmax(0,1fr)}}
+.hero h1{font-size:clamp(30px,4.4vw,50px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+.hero p{margin:0;max-width:56ch;font-size:17px}
+.hud{background:#fff;color:#0b0b10;border:2px solid #04140c;border-radius:16px;box-shadow:5px 5px 0 #04140c;padding:16px 18px}
+.lvl{display:flex;align-items:center;gap:14px}
+.rbadge{flex:none;min-width:74px;height:74px;padding:0 10px;border-radius:16px;background:var(--y);border:2px solid #04140c;display:grid;place-items:center;font:700 28px/1 "Space Grotesk",sans-serif;box-shadow:3px 3px 0 #04140c}
+.rbadge.t0{background:#ffb3ab}.rbadge.t1,.rbadge.t2{background:#ffd9a8}.rbadge.t3,.rbadge.t4{background:var(--y)}.rbadge.t5{background:#b8f0d3}.rbadge.t6{background:linear-gradient(135deg,#fff3b0,#ffd23f 45%,#fff8d6 60%,#e9b800)}
+.lvl b{display:block;font:700 20px/1.15 "Space Grotesk",sans-serif}
+.lvl small{font-size:13px;color:#4b5250;display:block}
+.stars{color:#b88a00;letter-spacing:2px;font-size:15px}
+.xpbar{height:16px;border:2px solid #04140c;border-radius:10px;background:#f1f3f2;margin:12px 0 6px;overflow:hidden}
+.xpbar span{display:block;height:100%;background:var(--y);transition:width .6s cubic-bezier(.2,.9,.3,1.2)}
+.xpl{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#4b5250}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+@media(max-width:420px){.stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.stats div{border:2px solid #04140c;border-radius:10px;padding:6px 6px;text-align:center}
+.stats b{display:block;font:700 19px "Space Grotesk",sans-serif;white-space:nowrap}
+.stats span{font-size:12px;color:#4b5250;line-height:1.2;display:block}
+.sync{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:13px;color:#4b5250}
+.sync i{width:10px;height:10px;border-radius:50%;background:#b9bfbc;flex:none}
+.sync.on i{background:var(--green)}.sync.err i{background:var(--coral)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));margin-top:26px;border-top:2px solid #04140c}
+.kpi{padding:12px 14px 0 0}
+.kpi b{display:block;font:700 clamp(24px,2.8vw,32px)/1.1 "Space Grotesk",sans-serif;white-space:nowrap}
+.kpi span{font-size:14px}
+.pop{animation:pop .5s}
+@keyframes pop{40%{transform:scale(1.15) rotate(-3deg)}}
+</style>
+<header class="band hero">
+ <div class="wrap">
+  <div class="htop">
+   <div>
+    <h1>Atlas de la deuda: el mundo debe <span id="kTotTitle">120</span> billones de dólares</h1>
+    <p>Aquí tú también tienes rating. Empiezas como bono basura (C) y subes escalón a escalón hasta la triple A explorando el mapa, superando el reto del día y ganando minijuegos. Todos los datos son reales: FMI y mercados de bonos.</p>
+   </div>
+   <div class="hud" aria-label="Tu calificación de jugador">
+    <div class="lvl"><svg class="sprite" id="av" viewBox="0 0 12 13" shape-rendering="crispEdges" aria-hidden="true"></svg><div class="rbadge" id="rB">C</div><div><b id="rT">Becario en apuros</b><small id="rS">Bono basura</small><small><span class="stars" id="rStars"></span> <span id="rMult">×1,00 XP</span></small></div></div>
+    <div class="xpbar" role="progressbar" aria-label="Experiencia hasta el siguiente escalón" aria-valuemin="0" aria-valuemax="100" id="xpb"><span id="xpf" style="width:0"></span></div>
+    <div class="xpl"><span id="xpA">0 XP</span><span id="xpB">siguiente: CC</span></div>
+    <div class="stats">
+     <div><b id="sPass">0</b><span>sellos</span></div>
+     <div><b id="sDay">0</b><span>días seguidos</span></div>
+     <div><b id="sStreak">0</b><span>mejor racha</span></div>
+     <div><b id="sBadge">0</b><span>logros</span></div>
+    </div>
+    <div class="sync" id="sync"><i></i><span id="syncT">Progreso guardado en este navegador</span></div>
+    <div class="inst" id="inst" hidden><button class="btn gold" id="instB">⬇ Instalar en el escritorio</button><small id="instT">Se abre en su propia ventana, como cualquier app.</small></div>
+   </div>
+  </div>
+  <div class="kpis">
+   <div class="kpi"><b>94,6 %</b><span>deuda pública mundial / PIB, 2026 (FMI)</span></div>
+   <div class="kpi"><b id="kTot">—</b><span>suma de deuda de <span id="kN">—</span> economías</span></div>
+   <div class="kpi"><b id="kJp">—</b><span id="kJpL">mayor ratio de una gran economía</span></div>
+   <div class="kpi"><b id="kY">—</b><span id="kYL">rango de rentabilidad a 10 años</span></div>
+  </div>
+ </div>
+</header>
+
+<style>
+.sec h2{font-size:clamp(26px,3vw,34px);line-height:1.1;margin:0 0 6px}
+.sec .intro{margin:0 0 16px;color:var(--mute);max-width:72ch}
+.ctrl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;margin-bottom:16px}
+.seg{display:flex;flex-wrap:wrap;gap:8px}
+.seg button{min-height:44px;padding:0 14px;border:2px solid var(--ink);background:var(--bg);border-radius:999px;cursor:pointer;font-size:15px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.seg button i{font-style:normal;font-size:11px;margin-left:6px;padding:1px 6px;border-radius:8px;background:var(--y);color:#0b0b10}
+.search{display:flex;flex-direction:column;font-size:13px;color:var(--mute);flex:1 1 220px;max-width:320px}
+.search input{min-height:44px;font-size:16px;padding:0 12px;border:2px solid var(--ink);border-radius:12px;background:var(--bg);color:var(--ink)}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:26px;align-items:start}
+@media(max-width:960px){.grid{grid-template-columns:minmax(0,1fr)}}
+#map{height:clamp(320px,52vw,560px);background:var(--soft);overflow:hidden;touch-action:none}
+#map path.c{stroke:var(--stroke);stroke-width:.5;cursor:pointer;vector-effect:non-scaling-stroke}
+#map path.c:hover,#map path.sel{stroke:var(--ink);stroke-width:1.8}
+#map path.seen{stroke:var(--gd);stroke-width:1}
+#map circle.dot{stroke:var(--stroke);stroke-width:1.5;cursor:pointer;vector-effect:non-scaling-stroke}
+#map circle.dot.sel{stroke:var(--ink);stroke-width:2.5}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px;z-index:2}
+.zoom button{width:44px;height:44px;padding:0;font-size:20px}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--bg);padding:8px 10px;border-radius:10px;font-size:13px;line-height:1.35;max-width:240px;opacity:0;transition:opacity .12s;z-index:3}
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:4px 0;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend .t{margin-right:10px;color:var(--ink);font-weight:600}
+.legend i{display:inline-block;width:42px;height:12px;margin-right:2px}
+.legend .lab{display:flex;flex-direction:column;align-items:flex-start;margin-right:2px}
+.legend .lab em{font-style:normal;font-size:12px;white-space:nowrap}
+.legend .nd,.legend .sv{margin-left:14px;display:flex;align-items:center;gap:6px}
+.legend .nd i,.legend .sv i{width:14px}
+.legend .sv i{background:none;border:2px solid var(--gd)}
+.rand{margin-top:12px;display:flex;gap:10px;flex-wrap:wrap}
+</style>
+<main class="band sec" id="atlas">
+ <div class="wrap">
+  <h2>El tablero</h2>
+  <p class="intro">Cada país que abres por primera vez es un sello nuevo (+10 XP). Cambia de indicador para ver el mundo con otros ojos: probar los cinco tiene premio.</p>
+  <div class="ctrl">
+   <div class="seg" role="group" aria-label="Indicador del mapa" id="seg"></div>
+   <label class="search">Buscar país
+    <input id="q" list="dl" placeholder="p. ej. España" autocomplete="off">
+    <datalist id="dl"></datalist>
+   </label>
+  </div>
+  <div class="grid">
+   <div>
+    <div class="fig box" id="map"><div class="zoom"><button class="btn" id="zin" aria-label="Acercar">+</button><button class="btn" id="zout" aria-label="Alejar">−</button><button class="btn" id="zr" aria-label="Restablecer vista">⟲</button></div><div class="tip" id="tip"></div></div>
+    <div class="legend" id="legend"></div>
+    <div class="rand"><button class="btn" id="rnd">🎲 País al azar sin sellar</button></div>
+   </div>
+   <aside id="card" class="box" aria-live="polite"></aside>
+  </div>
+ </div>
+</main>
+
+<style>
+#card{padding:20px}
+#card h2{font-size:30px;line-height:1.05;margin:0 0 4px;display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+#card .sub{color:var(--mute);font-size:14px;margin:0 0 16px}
+#card h3{font-size:15px;margin:20px 0 8px;padding-top:14px;border-top:2px dashed var(--line)}
+.stamp{font:700 12px "Space Grotesk",sans-serif;color:var(--gd);border:2px solid var(--gd);border-radius:8px;padding:2px 8px;transform:rotate(-6deg);display:inline-block}
+.stamp.new{animation:stamp .5s}
+@keyframes stamp{0%{transform:rotate(-6deg) scale(2.2);opacity:0}70%{transform:rotate(-6deg) scale(.9);opacity:1}}
+.big{font:700 44px/1 "Space Grotesk",sans-serif}
+.big small{font-size:16px;font-weight:500;color:var(--mute);margin-left:6px}
+.chg{font-size:14px;margin-top:4px}
+.meter{position:relative;height:12px;background:var(--soft);border:2px solid var(--ink);border-radius:8px;margin:14px 0 4px}
+.meter span{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1b64be}
+.meter u{position:absolute;top:-6px;bottom:-6px;width:3px;background:var(--coral)}
+.mlab{display:flex;justify-content:space-between;font-size:12px;color:var(--mute)}
+dl.kv{display:grid;grid-template-columns:1fr auto;gap:6px 12px;margin:0;font-size:15px}
+dl.kv dt{color:var(--mute)}dl.kv dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.rt{font:700 15px "Space Grotesk",sans-serif;padding:2px 8px;border-radius:8px;background:var(--mist);border:2px solid var(--gd)}
+.curve{height:150px;min-height:150px;margin:4px 0 8px}
+.none{color:var(--mute);font-size:15px}
+.note{font-size:13px;color:var(--mute);margin:8px 0 0}
+</style>
+
+<style>
+.games{background:var(--soft);border-top:2px solid var(--ink);border-bottom:2px solid var(--ink)}
+.gg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:26px}
+@media(max-width:900px){.gg{grid-template-columns:minmax(0,1fr)}}
+.game{padding:20px;position:relative}
+.game.wide{grid-column:1/-1}
+.game h3{font-size:24px;margin:0 0 4px}
+.ghead{display:flex;justify-content:space-between;align-items:start;gap:12px;flex-wrap:wrap}
+.chips{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.chip{font-size:13px;font-weight:600;border:2px solid var(--ink);border-radius:999px;padding:2px 10px;white-space:nowrap;background:var(--bg)}
+.chip.y{background:var(--y);color:#0b0b10}
+.chip.g{background:var(--green);color:#04140c}
+.qq{font-size:17px;margin:12px 0 14px;min-height:2.6em}
+.duel{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:stretch}
+.vs{align-self:center;font:700 18px "Space Grotesk",sans-serif}
+.pick{all:unset;box-sizing:border-box;cursor:pointer;border:2px solid var(--ink);border-radius:14px;padding:14px;box-shadow:var(--sh);background:var(--bg);display:flex;flex-direction:column;gap:6px;min-height:140px;transition:transform .08s}
+.pick:hover:not([aria-disabled=true]){transform:translate(-2px,-2px)}
+.pick:focus-visible{outline:3px solid var(--y);outline-offset:3px}
+.pick b{font:700 20px/1.1 "Space Grotesk",sans-serif}
+.pick small{color:var(--mute);font-size:13px}
+.pick .val{margin-top:auto;font:700 28px "Space Grotesk",sans-serif;min-height:1.2em}
+.pick.win{background:var(--mist);border-color:var(--gd)}
+.pick.lose{background:light-dark(#fff0ee,#2b1513)}
+.pick[aria-disabled=true]{cursor:default}
+.fb{min-height:1.6em;margin:14px 0 10px;font-weight:600}
+.fb.ok{color:var(--gd)}.fb.ko{color:var(--cd)}
+.grow{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.tgl{display:flex;align-items:center;gap:8px;min-height:44px;font-size:14px;font-weight:600;cursor:pointer}
+.tgl input{width:20px;height:20px;accent-color:var(--green)}
+.target{font:700 26px/1.1 "Space Grotesk",sans-serif;margin:6px 0 2px}
+.guessv{font:700 44px "Space Grotesk",sans-serif;margin:8px 0 0}
+input[type=range]{width:100%;height:44px;accent-color:var(--green)}
+.gscale{position:relative;height:40px;margin:6px 0 4px}
+.gscale .ax{position:absolute;left:0;right:0;top:18px;height:4px;background:var(--line);border-radius:2px}
+.gscale .mk{position:absolute;top:0;transform:translateX(-50%);font-size:12px;font-weight:700;white-space:nowrap;text-align:center}
+.gscale .mk::after{content:"";display:block;width:4px;height:20px;margin:2px auto 0;border-radius:2px;background:currentColor}
+.dots{display:flex;gap:6px;margin-top:4px}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--ink);display:inline-block}
+.dots i.on{background:var(--y)}.dots i.ok{background:var(--green)}.dots i.ko{background:var(--coral)}
+.lock{position:absolute;inset:0;border-radius:12px;background:light-dark(rgba(255,255,255,.86),rgba(13,17,15,.88));display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px;gap:6px;z-index:4}
+.lock[hidden]{display:none}
+.lock b{font:700 22px "Space Grotesk",sans-serif}
+.lock .rbadge{min-width:58px;height:58px;font-size:22px}
+.order{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+.order li{display:grid;grid-template-columns:28px minmax(0,1fr) auto auto;gap:8px;align-items:center;border:2px solid var(--ink);border-radius:12px;padding:6px 8px;background:var(--bg)}
+.order li .pos{font:700 18px "Space Grotesk",sans-serif;text-align:center}
+.order li b{font-weight:600}
+.order li .v{font-weight:700;white-space:nowrap}
+.order li.ok{background:var(--mist);border-color:var(--gd)}.order li.ko{background:light-dark(#fff0ee,#2b1513)}
+.order button{width:44px;height:40px;padding:0;font-size:18px}
+.timer{height:14px;border:2px solid var(--ink);border-radius:8px;overflow:hidden;background:var(--soft);margin:10px 0}
+.timer span{display:block;height:100%;background:var(--green);transition:width .2s linear}
+.timer.low span{background:var(--coral)}
+.rushbig{font:700 40px "Space Grotesk",sans-serif}
+.daily{background:var(--bg)}
+.daily .ribbon{display:inline-block;background:var(--ink);color:var(--bg);font:700 13px "Space Grotesk",sans-serif;padding:3px 10px;border-radius:8px;margin-bottom:6px}
+</style>
+<section class="band sec games" id="juegos">
+ <div class="wrap">
+  <h2>Reto del día y minijuegos</h2>
+  <p class="intro">Cada acierto sube tu rating. Completa el reto del día seguido para mantener tu racha de días, que multiplica la experiencia que ganas. Algunos juegos se desbloquean al subir de calificación.</p>
+  <div class="gg">
+   <article class="box game wide daily" id="gD">
+    <div class="ghead"><div><span class="ribbon" id="dDate">Reto del día</span><h3>5 duelos, los mismos para todos hoy</h3></div><div class="chips"><span class="chip y" id="dStreak">🔥 0 días</span><span class="chip" id="dScore">0/5</span></div></div>
+    <div id="dBody"></div>
+   </article>
+
+   <article class="box game" id="g1">
+    <div class="ghead"><h3>¿Quién debe más?</h3><div class="chips"><span class="chip y" id="hlStreak">Racha 0</span><span class="chip" id="hlBest">Récord 0</span></div></div>
+    <div id="hlBody"></div>
+    <div class="grow"><button class="btn pri" id="hlNext" disabled>Siguiente duelo →</button><button class="btn" id="hlMap" disabled>Ver en el mapa</button><label class="tgl" id="hlExpL"><input type="checkbox" id="hlExp"> Modo experto ×2</label></div>
+   </article>
+
+   <article class="box game" id="g2">
+    <div class="ghead"><h3>Adivina la cifra</h3><div class="chips"><span class="chip y" id="gsRound">Ronda 1/5</span><span class="chip" id="gsBest">Récord 0</span></div></div>
+    <p class="qq" style="margin-bottom:4px">¿Cuánta deuda pública tiene, en % de su PIB?</p>
+    <div class="target" id="gsC"></div>
+    <div class="guessv" id="gsV">100 %</div>
+    <input type="range" id="gsR" min="0" max="250" step="1" value="100" aria-label="Tu estimación de deuda sobre PIB">
+    <div class="gscale" id="gsS"><div class="ax"></div></div>
+    <p class="fb" id="gsFb" aria-live="polite"></p>
+    <div class="grow"><button class="btn pri" id="gsGo">Apostar</button><button class="btn" id="gsNext" disabled>Siguiente →</button></div>
+    <div class="dots" id="gsDots" aria-hidden="true"></div>
+   </article>
+
+   <article class="box game" id="g3">
+    <div class="ghead"><h3>Ordena la escalera</h3><div class="chips"><span class="chip" id="laBest">Récord 0/4</span></div></div>
+    <p class="qq" id="laQ"></p>
+    <ol class="order" id="laL"></ol>
+    <p class="fb" id="laFb" aria-live="polite"></p>
+    <div class="grow"><button class="btn pri" id="laGo">Comprobar</button><button class="btn" id="laNext" disabled>Otra escalera →</button></div>
+    <div class="lock" data-need="8"></div>
+   </article>
+
+   <article class="box game" id="g4">
+    <div class="ghead"><h3>Contrarreloj</h3><div class="chips"><span class="chip y" id="ruNow">0 aciertos</span><span class="chip" id="ruBest">Récord 0</span></div></div>
+    <p class="qq" style="min-height:0">60 segundos de duelos rápidos. Cada fallo resta 3 segundos.</p>
+    <div class="timer" id="ruT"><span style="width:100%"></span></div>
+    <div id="ruBody"><div class="grow"><button class="btn gold" id="ruGo">▶ Empezar</button></div></div>
+    <div class="lock" data-need="11"></div>
+   </article>
+  </div>
+ </div>
+</section>
+
+<style>
+.ladder{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px}
+@media(max-width:900px){.ladder{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tier{border:2px solid var(--ink);border-radius:14px;padding:12px;background:var(--bg);display:flex;flex-direction:column;gap:8px}
+.tier h3{margin:0;font-size:15px;line-height:1.2}
+.tier small{color:var(--mute);font-size:12.5px;line-height:1.3}
+.notches{display:flex;flex-wrap:wrap;gap:6px}
+.notch{font:700 14px "Space Grotesk",sans-serif;border:2px solid var(--ink);border-radius:8px;padding:3px 7px;white-space:nowrap;opacity:.45}
+.notch.done{opacity:1;background:var(--mist);border-color:var(--gd)}
+.notch.cur{opacity:1;background:var(--y);color:#0b0b10;box-shadow:2px 2px 0 var(--ink)}
+.perk{font-size:12.5px;border-top:2px dashed var(--line);padding-top:6px;line-height:1.35}
+.perk b{display:block;font-size:12.5px}
+.tier.here{box-shadow:var(--sh)}
+.prest{margin-top:18px;display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.prest p{margin:0;color:var(--mute);max-width:60ch;font-size:15px}
+</style>
+<section class="band sec" id="escalera">
+ <div class="wrap">
+  <h2>Tu escalera de rating</h2>
+  <p class="intro">21 escalones, como las agencias de calificación. Cada tramo trae un título nuevo y una ventaja. Al llegar a AAA puedes reestructurar: vuelves a empezar desde C con una estrella de prestigio y un 10 % más de experiencia para siempre.</p>
+  <div class="ladder" id="ladder"></div>
+  <div class="prest"><button class="btn gold" id="restr" disabled>★ Reestructurar mi deuda</button><p id="restrT">Disponible al alcanzar AAA.</p></div>
+ </div>
+</section>
+
+<style>
+.board{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:26px;align-items:start}
+@media(max-width:900px){.board{grid-template-columns:minmax(0,1fr)}}
+.lb{list-style:none;margin:0;padding:0}
+.lb li{display:grid;grid-template-columns:40px minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line)}
+.lb li:last-child{border-bottom:0}
+.lb .n{font:700 18px "Space Grotesk",sans-serif;text-align:center}
+.lb li:nth-child(1) .n{color:#b88a00}.lb li:nth-child(2) .n{color:#7d8a85}.lb li:nth-child(3) .n{color:#b06b2b}
+.lb .who{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb .who small{display:block;font-weight:400;color:var(--mute);font-size:12.5px}
+.lb .rbadge{min-width:46px;height:36px;font-size:15px;border-radius:10px;box-shadow:none;padding:0 6px}
+.lb .rbadge.gold{box-shadow:0 0 0 3px var(--y)}
+.lb .xp{font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+.lb li.me{background:var(--mist)}
+.lb li.lbmsg{display:block;padding:18px;color:var(--mute)}
+.side{padding:18px;font-size:15px}
+.side p{margin:0 0 10px}
+</style>
+<section class="band sec" id="clasificacion" style="padding-top:0">
+ <div class="wrap">
+  <h2>Clasificación</h2>
+  <p class="intro">Los mejores inversores entre las personas que pueden abrir este atlas, ordenados por experiencia total acumulada.</p>
+  <div class="board">
+   <div class="box" style="overflow:hidden"><ol class="lb" id="lb"><li class="lbmsg">Cargando clasificación…</li></ol></div>
+   <div class="box side">
+    <p><b>Tu progreso viaja contigo.</b> Si abres el atlas con tu sesión de Claude iniciada, se guarda en tu cuenta y lo recuperas en el móvil, la tablet o el ordenador.</p>
+    <label class="tgl"><input type="checkbox" id="lbOpt" checked> Aparecer en la clasificación</label>
+    <p class="note" style="margin:6px 0 0">Si lo dejas activado, quienes puedan abrir este atlas verán tu nombre, tu rating y tu experiencia.</p>
+   </div>
+  </div>
+ </div>
+</section>
+
+<style>
+.shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,200px),1fr));gap:14px}
+.ach{border:2px solid var(--ink);border-radius:14px;padding:14px;display:flex;gap:12px;align-items:center;background:var(--bg)}
+.ach .ic{flex:none;width:46px;height:46px;border-radius:50%;border:2px solid var(--ink);display:grid;place-items:center;font-size:22px;background:var(--soft);filter:grayscale(1);opacity:.55}
+.ach b{display:block;font:700 15px/1.2 "Space Grotesk",sans-serif}
+.ach small{font-size:12.5px;color:var(--mute);display:block;line-height:1.3}
+.ach.on{box-shadow:var(--sh)}
+.ach.on .ic{background:var(--y);filter:none;opacity:1}
+.ach .pr{font-size:12px;font-weight:600;color:var(--mute);margin-top:2px}
+.reset{margin-top:16px;font-size:14px}
+.reset button{all:unset;cursor:pointer;color:var(--mute);text-decoration:underline;min-height:44px;display:inline-flex;align-items:center}
+</style>
+<section class="band sec" id="logros" style="padding-top:0">
+ <div class="wrap">
+  <h2>Logros <span id="achN" style="color:var(--mute);font-size:.6em"></span></h2>
+  <p class="intro">Cada logro desbloqueado suma 25 XP.</p>
+  <div class="shelf" id="shelf"></div>
+  <p class="reset"><button id="rst">Borrar mi progreso y empezar de cero</button></p>
+ </div>
+</section>
+
+<style>
+.tfil{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:10px;font-size:15px}
+.tfil label{display:flex;gap:8px;align-items:center;min-height:44px;cursor:pointer}
+.tfil input[type=checkbox]{width:20px;height:20px;accent-color:var(--green)}
+.tbox{max-height:620px;overflow:auto}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:8px 12px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--bg)}
+thead th{position:sticky;top:0;background:var(--bg);z-index:1;font-size:13px;border-bottom:2px solid var(--ink)}
+thead th:first-child{z-index:2}
+th button{all:unset;cursor:pointer;padding:6px 0;display:inline-block}
+th button:focus-visible{outline:3px solid var(--y)}
+tbody tr{cursor:pointer}tbody tr:hover td{background:var(--soft)}
+td.m{color:var(--mute)}
+td .ok{color:var(--gd);font-weight:700;margin-right:6px}
+</style>
+<section class="band sec" id="tabla" style="padding-top:0">
+ <div class="wrap">
+  <h2>El libro de cuentas</h2>
+  <p class="intro">Todos los países. Ordena por cualquier columna y pulsa una fila para abrir su ficha. El ✓ marca los que ya tienes sellados.</p>
+  <div class="tfil">
+   <label><input type="checkbox" id="onlyB"> Solo países con bono a 10 años cotizado</label>
+   <label><input type="checkbox" id="onlyN"> Solo los que me faltan</label>
+   <span id="cnt" class="m"></span>
+  </div>
+  <div class="tbox box"><table id="tb"><thead><tr id="th"></tr></thead><tbody id="tbody"></tbody></table></div>
+ </div>
+</section>
+
+<style>
+.notes{background:var(--soft);border-top:2px solid var(--ink)}
+.notes h2{font-size:26px;margin:0 0 12px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:8px 40px}
+.notes dt{font-weight:600;margin-top:12px}.notes dd{margin:2px 0 0;color:var(--mute);font-size:15px}
+.src{font-size:14px;color:var(--mute);margin-top:24px;border-top:1px solid var(--line);padding-top:14px}
+.toasts{pointer-events:none;position:fixed;right:16px;bottom:16px;display:flex;flex-direction:column;gap:10px;z-index:50;max-width:min(340px,calc(100vw - 32px))}
+.toast{background:var(--y);color:#0b0b10;border:2px solid #0b0b10;border-radius:14px;box-shadow:4px 4px 0 #0b0b10;padding:10px 14px;font-weight:600;animation:tin .35s cubic-bezier(.2,.9,.3,1.3)}
+.toast small{display:block;font-weight:500}
+@keyframes tin{from{transform:translateY(30px) scale(.9);opacity:0}}
+.burst{position:fixed;pointer-events:none;z-index:60;font:700 18px "Space Grotesk",sans-serif;color:#0b0b10;background:var(--y);border:2px solid #0b0b10;border-radius:999px;padding:2px 10px;animation:fly 1s forwards}
+@keyframes fly{to{transform:translateY(-60px);opacity:0}}
+dialog{border:2px solid var(--ink);border-radius:18px;box-shadow:6px 6px 0 var(--ink);padding:28px;max-width:min(420px,calc(100vw - 32px));text-align:center;background:var(--bg);color:var(--ink)}
+dialog::backdrop{background:rgba(4,20,12,.55)}
+dialog h2{margin:0 0 6px;font-size:28px}
+dialog .from{display:flex;justify-content:center;align-items:center;gap:14px;margin:18px 0}
+dialog .from .rbadge{animation:none}
+dialog .from .to{animation:rise .7s cubic-bezier(.2,.9,.3,1.4)}
+@keyframes rise{from{transform:scale(.3) rotate(-20deg);opacity:0}}
+dialog p{margin:0 0 16px;color:var(--mute)}
+.conf{position:fixed;top:-12px;width:10px;height:14px;z-index:70;pointer-events:none;animation:fall 1.6s ease-in forwards}
+@keyframes fall{to{transform:translateY(105vh) rotate(540deg)}}
+</style>
+<footer class="band notes">
+ <div class="wrap">
+  <h2>Cómo leer cada dato</h2>
+  <div class="cols">
+   <dl>
+    <dt>Deuda / PIB</dt><dd>Deuda bruta de todas las administraciones públicas (central, regional, local y seguridad social) en porcentaje del PIB nominal. Previsión del FMI para 2026; si no hay, se usa 2025 y se indica.</dd>
+    <dt>Deuda total (USD)</dt><dd>Deuda/PIB × PIB nominal en dólares corrientes del FMI, del mismo año. Una cifra en «billones» equivale a millones de millones.</dd>
+    <dt>Rentabilidad a 10, 5 y 2 años</dt><dd>Lo que cobra al año quien compra hoy el bono del Estado a ese plazo y lo mantiene hasta el vencimiento. Los plazos de 5 y 2 años se obtienen de los diferenciales de curva publicados para cada país.</dd>
+   </dl>
+   <dl>
+    <dt>Prima de riesgo</dt><dd>Diferencia, en puntos básicos (100 pb = 1 punto), entre el bono a 10 años del país y el Bund alemán (3,290 %). También se muestra frente al bono de EE. UU. (5,087 %).</dd>
+    <dt>Curva invertida</dt><dd>Cuando el bono a 2 años rinde más que el de 10. Suele leerse como señal de tipos altos a corto o de recesión esperada.</dd>
+    <dt>CDS a 5 años y probabilidad de impago</dt><dd>Coste anual, en pb, de asegurar la deuda del país frente a un impago. La probabilidad implícita supone una recuperación del 40 %. Rusia aparece en niveles de impago técnico por las sanciones.</dd>
+    <dt>Rating</dt><dd>Calificación de S&amp;P (AAA es la máxima; por debajo de BBB− es «grado especulativo»). NR: sin calificación.</dd>
+   </dl>
+  </div>
+  <p class="src">Fuentes: FMI, World Economic Outlook (DataMapper, series GGXWDG_NGDP y NGDPD; consultado el 3 dic. 2026). Bonos, tipos oficiales, ratings, diferenciales de curva y CDS: worldgovernmentbonds.com, cierre del 3 dic. 2026 (fuentes de origen: Investing.com y TradingEconomics). Los bonos marcados «ref. aprox.» no son el bono a 10 años más líquido del país. Información orientativa: no es una recomendación de inversión. Geometría: Natural Earth vía Datamaps.</p>
+ </div>
+</footer>
+<style>
+/* NEON ARCADE THEME — a named mood: one fixed night palette in every theme.
+   VOICE: an 80s arcade cabinet that happens to quote IMF numbers.
+   IDEA: the debt atlas as a coin-op game: CRT glass, neon tubes, pixel sprites, a synthwave horizon.
+   COLOUR: violet-black ground, cyan tube for debt, magenta tube for bonds, lime for wins, gold for XP, hot red for misses.
+   TYPE: Press Start 2P for game chrome and numbers that matter, Chakra Petch for reading. */
+:root,:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark;--bg:#0a0612;--panel:#130a26;--ink:#f3eeff;--mute:#a99cc9;--line:#2c2152;--soft:#0e0820;--cyan:#22e6ff;--pink:#ff2fb3;--lime:#b6ff3b;--y:#ffe14a;--vio:#8b5cff;--coral:#ff4d6d;--green:#b6ff3b;--gd:#b6ff3b;--cd:#ff6b86;--mist:#16301a;--nod:#1d1638;--stroke:#0a0612;--sh:none}
+body{background:var(--bg);color:var(--ink);font-family:"Chakra Petch",Inter,system-ui,sans-serif;font-size:16.5px}
+body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:45;background:repeating-linear-gradient(rgba(0,0,0,.22) 0 1px,transparent 1px 3px),radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+h1,h2,h3,.px{font-family:"Press Start 2P",monospace;font-weight:400;letter-spacing:.02em}
+.sec h2{font-size:clamp(18px,2.4vw,26px);line-height:1.35;color:var(--ink);text-shadow:0 0 8px rgba(255,47,179,.8),0 0 22px rgba(255,47,179,.45)}
+.sec h2::before{content:"▶ ";color:var(--cyan);text-shadow:0 0 10px var(--cyan)}
+.sec .intro{color:var(--mute)}
+:focus-visible{outline:3px solid var(--y);outline-offset:3px}
+/* panels: arcade bezel */
+.box{background:linear-gradient(180deg,#160c2e,#0d0720);border:2px solid var(--cyan);border-radius:4px;box-shadow:0 0 0 3px #0a0612,0 0 0 5px rgba(139,92,255,.9),0 0 26px rgba(34,230,255,.28),inset 0 0 22px rgba(34,230,255,.07)}
+.btn{font-family:"Press Start 2P",monospace;font-size:12px;letter-spacing:.03em;min-height:46px;padding:0 16px;border:2px solid #0a0612;border-radius:4px;background:var(--cyan);color:#0a0612;box-shadow:0 5px 0 #0b6f8c,0 0 16px rgba(34,230,255,.45);transition:transform .06s,box-shadow .06s,filter .1s}
+.btn:hover{transform:translateY(-1px);filter:brightness(1.12);box-shadow:0 6px 0 #0b6f8c,0 0 24px rgba(34,230,255,.7)}
+.btn:active{transform:translateY(5px);box-shadow:0 0 0 #0b6f8c,0 0 10px rgba(34,230,255,.5)}
+.btn.pri{background:var(--lime);color:#0a0612;box-shadow:0 5px 0 #5c8f12,0 0 16px rgba(182,255,59,.45)}
+.btn.pri:hover{box-shadow:0 6px 0 #5c8f12,0 0 24px rgba(182,255,59,.7)}
+.btn.gold{background:var(--y);color:#0a0612;box-shadow:0 5px 0 #a3860c,0 0 16px rgba(255,225,74,.5)}
+.btn:disabled{opacity:.35;filter:grayscale(.6);transform:none}
+.zoom button{font-size:16px}
+/* hero: synthwave horizon */
+.hero{position:relative;overflow:hidden;background:radial-gradient(circle at 78% 118%,rgba(255,47,179,.55),transparent 42%),linear-gradient(180deg,#05020c 0%,#1a0838 58%,#3a0b4f 100%);color:var(--ink);border-bottom:3px solid var(--pink);box-shadow:0 0 30px rgba(255,47,179,.5)}
+.hero::before{content:"";position:absolute;left:-20%;right:-20%;bottom:-2px;height:46%;background-image:linear-gradient(rgba(255,47,179,.75) 2px,transparent 2px),linear-gradient(90deg,rgba(255,47,179,.75) 2px,transparent 2px);background-size:56px 56px;transform:perspective(320px) rotateX(62deg);transform-origin:bottom;animation:grid 3s linear infinite;opacity:.55;pointer-events:none;mask-image:linear-gradient(transparent,#000 55%)}
+@keyframes grid{to{background-position:0 56px}}
+.hero::after{content:"";position:absolute;right:8%;top:10%;width:min(34vw,340px);aspect-ratio:1;border-radius:50%;background:linear-gradient(180deg,#ffe14a 0%,#ff8a3d 45%,#ff2fb3 80%);mask-image:repeating-linear-gradient(180deg,#000 0 14px,transparent 14px 20px);opacity:.28;pointer-events:none;filter:blur(.3px)}
+.hero .wrap{position:relative;z-index:1}
+.hero h1{font-size:clamp(20px,3vw,34px);line-height:1.45;text-shadow:0 0 10px rgba(34,230,255,.9),0 0 30px rgba(34,230,255,.5);color:#eaffff;margin-bottom:16px}
+.hero h1 #kTotTitle{color:var(--y);text-shadow:0 0 10px rgba(255,225,74,.9),0 0 28px rgba(255,140,0,.6)}
+.hero p{color:#d9cff5}
+.hud{background:rgba(10,6,18,.82);color:var(--ink);border:2px solid var(--pink);border-radius:4px;box-shadow:0 0 0 3px #0a0612,0 0 0 5px var(--cyan),0 0 34px rgba(255,47,179,.55);backdrop-filter:blur(4px)}
+.lvl{gap:12px}
+.lvl b{font:400 13px/1.5 "Press Start 2P",monospace;color:var(--y);text-shadow:0 0 8px rgba(255,225,74,.7)}
+.lvl small{color:var(--mute);font-size:13px}
+.stars{color:var(--y);text-shadow:0 0 8px var(--y)}
+.xpbar{height:18px;border:2px solid var(--cyan);border-radius:0;background:#0a0612;box-shadow:0 0 10px rgba(34,230,255,.4)}
+.xpbar span{background:repeating-linear-gradient(90deg,var(--y) 0 10px,#ffb300 10px 12px);box-shadow:0 0 12px var(--y)}
+.xpl{color:var(--mute);font-size:13px}
+.stats div{border:2px solid var(--line);border-radius:2px;background:#0d0720}
+.stats b{font:400 15px/1.6 "Press Start 2P",monospace;color:var(--cyan);text-shadow:0 0 8px rgba(34,230,255,.8)}
+.stats span{color:var(--mute)}
+.sync{color:var(--mute)}.sync i{background:#4a3f6e;box-shadow:0 0 6px currentColor}
+.inst{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:12px}.inst[hidden]{display:none}.inst small{color:var(--mute);font-size:13px}
+.sync.on i{background:var(--lime);box-shadow:0 0 10px var(--lime)}.sync.err i{background:var(--coral);box-shadow:0 0 10px var(--coral)}
+.kpis{border-top:2px solid rgba(255,47,179,.7)}
+.kpi b{font:400 clamp(16px,1.9vw,22px)/1.6 "Press Start 2P",monospace;color:var(--lime);text-shadow:0 0 10px rgba(182,255,59,.7)}
+.kpi span{color:#cfc4ee}
+/* rating badge: neon chip */
+.rbadge{font:400 18px/1 "Press Start 2P",monospace;border-radius:2px;border:3px solid #0a0612;color:#0a0612;min-width:70px;height:56px;box-shadow:0 0 0 2px currentColor,0 0 18px currentColor}
+.rbadge.t0{background:#ff4d6d;color:#0a0612;box-shadow:0 0 0 2px #ff4d6d,0 0 18px #ff4d6d}
+.rbadge.t1,.rbadge.t2{background:#ff8a3d;box-shadow:0 0 0 2px #ff8a3d,0 0 18px #ff8a3d}
+.rbadge.t3,.rbadge.t4{background:var(--y);box-shadow:0 0 0 2px var(--y),0 0 18px var(--y)}
+.rbadge.t5{background:var(--lime);box-shadow:0 0 0 2px var(--lime),0 0 18px var(--lime)}
+.rbadge.t6{background:linear-gradient(90deg,#22e6ff,#b6ff3b,#ffe14a,#ff2fb3,#8b5cff,#22e6ff);background-size:300% 100%;animation:rainbow 3s linear infinite;box-shadow:0 0 0 2px #fff,0 0 24px #ff2fb3}
+@keyframes rainbow{to{background-position:300% 0}}
+.lb .rbadge{font-size:11px;min-width:46px;height:32px;border-width:2px}
+.lb .rbadge.gold{outline:2px solid var(--y);outline-offset:3px}
+.lock .rbadge{font-size:14px;min-width:60px;height:46px}
+/* sprite */
+.sprite{flex:none;image-rendering:pixelated;filter:drop-shadow(0 0 6px rgba(34,230,255,.55))}
+.hud .sprite{width:64px;height:68px;animation:bob 1.2s steps(2) infinite}
+@keyframes bob{50%{transform:translateY(-3px)}}
+.lb .sprite{width:30px;height:32px}
+.lb li{grid-template-columns:34px 32px minmax(0,1fr) auto auto}
+/* map + controls */
+.seg button{font-family:"Press Start 2P",monospace;font-size:11px;letter-spacing:.02em;border:2px solid var(--vio);border-radius:2px;background:#0d0720;color:var(--ink);box-shadow:0 0 10px rgba(139,92,255,.35)}
+.seg button[aria-pressed=true]{background:var(--pink);border-color:var(--pink);color:#0a0612;box-shadow:0 0 18px rgba(255,47,179,.8)}
+.seg button i{background:var(--y);color:#0a0612;font-size:9px;border-radius:0}
+.search input{border:2px solid var(--vio);border-radius:2px;background:#0d0720;color:var(--ink);box-shadow:inset 0 0 12px rgba(139,92,255,.25)}
+.search input::placeholder{color:#6f6493}
+#map{background:radial-gradient(ellipse at 50% 40%,#170c35,#08040f 75%);background-color:#08040f}
+#map::before{content:"";position:absolute;inset:0;background-image:linear-gradient(rgba(139,92,255,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(139,92,255,.09) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
+#map path.c{stroke:#0a0612}
+#map path.c:hover,#map path.sel{stroke:#fff;stroke-width:1.6;filter:drop-shadow(0 0 6px #fff)}
+#map path.seen{stroke:var(--lime);stroke-width:.9}
+#map circle.dot{stroke:#0a0612}
+#map circle.dot.sel{stroke:#fff}
+.tip{background:#0a0612;color:var(--ink);border:2px solid var(--cyan);border-radius:2px;box-shadow:0 0 16px rgba(34,230,255,.5)}
+.legend{color:var(--mute)}.legend .t{color:var(--ink);font-family:"Press Start 2P",monospace;font-size:11px}
+.legend .sv i{border-color:var(--lime)}
+/* country sheet */
+#card h2{font-size:18px;line-height:1.4;color:var(--cyan);text-shadow:0 0 10px rgba(34,230,255,.8)}
+#card h3{font-family:"Press Start 2P",monospace;font-size:12px;color:var(--pink);border-top:2px dashed var(--line)}
+.big{font:400 30px/1.2 "Press Start 2P",monospace;color:var(--y);text-shadow:0 0 12px rgba(255,225,74,.7)}
+.big small{font-family:"Chakra Petch",sans-serif;font-size:15px}
+.rt{font:400 12px "Press Start 2P",monospace;background:#0a0612;border:2px solid var(--lime);color:var(--lime);border-radius:2px;padding:6px 8px;box-shadow:0 0 10px rgba(182,255,59,.5)}
+.stamp{font:400 10px "Press Start 2P",monospace;color:var(--lime);border-color:var(--lime);border-radius:2px;box-shadow:0 0 10px rgba(182,255,59,.6);text-shadow:0 0 6px var(--lime)}
+.meter{background:#0a0612;border:2px solid var(--line);border-radius:0}
+.meter span{background:var(--cyan);border-radius:0;box-shadow:0 0 12px var(--cyan)}
+.meter u{background:var(--pink);box-shadow:0 0 8px var(--pink)}
+dl.kv dd{color:var(--ink)}
+/* games */
+.games{background:radial-gradient(ellipse at 20% 0%,rgba(139,92,255,.22),transparent 55%),#0b0618;border-top:3px solid var(--vio);border-bottom:3px solid var(--vio);box-shadow:0 0 30px rgba(139,92,255,.35) inset}
+.game h3{font-size:15px;line-height:1.5;color:var(--y);text-shadow:0 0 10px rgba(255,225,74,.7)}
+.chip{font-family:"Press Start 2P",monospace;font-size:10px;border:2px solid var(--vio);border-radius:2px;background:#0a0612;color:var(--ink);padding:6px 8px}
+.chip.y{background:var(--y);border-color:var(--y);color:#0a0612;box-shadow:0 0 10px rgba(255,225,74,.6)}
+.daily{background:linear-gradient(135deg,#1b0b33,#0d0720 60%)}
+.daily .ribbon{font-family:"Press Start 2P",monospace;font-size:10px;background:var(--pink);color:#0a0612;border-radius:0;padding:6px 10px;box-shadow:0 0 12px var(--pink);animation:blink 1.4s steps(2) infinite}
+@keyframes blink{50%{filter:brightness(1.5)}}
+.qq{color:#e6dcff}.qq b{color:var(--cyan)}
+.vs{font:400 16px "Press Start 2P",monospace;color:var(--pink);text-shadow:0 0 10px var(--pink),0 0 24px var(--pink);animation:blink 1s steps(2) infinite}
+.pick{background:#0d0720;border:2px solid var(--vio);border-radius:2px;box-shadow:0 0 14px rgba(139,92,255,.35)}
+.pick:hover:not([aria-disabled=true]){border-color:var(--cyan);box-shadow:0 0 22px rgba(34,230,255,.6)}
+.pick b{font:400 13px/1.5 "Press Start 2P",monospace;color:var(--ink)}
+.pick .val{font:400 18px/1.4 "Press Start 2P",monospace;color:var(--y)}
+.pick.win{background:#10260d;border-color:var(--lime);box-shadow:0 0 24px rgba(182,255,59,.6)}
+.pick.lose{background:#2a0c1a;border-color:var(--coral);box-shadow:0 0 18px rgba(255,77,109,.45)}
+.fb{font-family:"Press Start 2P",monospace;font-size:12px;line-height:1.7}
+.fb.ok{color:var(--lime);text-shadow:0 0 8px var(--lime)}.fb.ko{color:var(--cd);text-shadow:0 0 8px var(--coral)}
+.target{font:400 18px/1.5 "Press Start 2P",monospace;color:var(--cyan);text-shadow:0 0 10px var(--cyan)}
+.guessv{font:400 34px/1.3 "Press Start 2P",monospace;color:var(--y);text-shadow:0 0 14px rgba(255,225,74,.8)}
+input[type=range]{accent-color:var(--pink)}
+.gscale .ax{background:var(--line)}
+.dots i{border:2px solid var(--vio);border-radius:0;width:16px;height:16px}
+.dots i.on{background:var(--y);box-shadow:0 0 8px var(--y)}.dots i.ok{background:var(--lime);box-shadow:0 0 8px var(--lime)}.dots i.ko{background:var(--coral);box-shadow:0 0 8px var(--coral)}
+.tgl{color:var(--ink)}
+.lock{background:rgba(8,4,15,.9);border-radius:2px}
+.lock b{font:400 14px "Press Start 2P",monospace;color:var(--coral);text-shadow:0 0 10px var(--coral)}
+.order li{background:#0d0720;border:2px solid var(--vio);border-radius:2px}
+.order li .pos{font:400 14px "Press Start 2P",monospace;color:var(--cyan)}
+.order li.ok{background:#10260d;border-color:var(--lime)}.order li.ko{background:#2a0c1a;border-color:var(--coral)}
+.order button{font-size:14px}
+.timer{border:2px solid var(--cyan);border-radius:0;background:#0a0612}
+.timer span{background:var(--lime);box-shadow:0 0 12px var(--lime)}
+.timer.low span{background:var(--coral);box-shadow:0 0 12px var(--coral)}
+.rushbig{font:400 26px/1.4 "Press Start 2P",monospace;color:var(--y);text-shadow:0 0 14px var(--y)}
+/* ladder */
+.tier{background:#0d0720;border:2px solid var(--line);border-radius:2px}
+.tier h3{font-size:11px;line-height:1.6;color:var(--cyan)}
+.tier small{color:var(--mute)}
+.tier.here{border-color:var(--pink);box-shadow:0 0 22px rgba(255,47,179,.55)}
+.notch{font:400 10px "Press Start 2P",monospace;border:2px solid var(--line);border-radius:0;padding:6px 6px;color:var(--mute)}
+.notch.done{background:#10260d;border-color:var(--lime);color:var(--lime);opacity:1}
+.notch.cur{background:var(--y);border-color:var(--y);color:#0a0612;box-shadow:0 0 14px var(--y);opacity:1;animation:blink 1s steps(2) infinite}
+.perk{border-top:2px dashed var(--line);color:#d9cff5}.perk b{color:var(--pink)}
+.prest p{color:var(--mute)}
+/* leaderboard */
+.lb li{border-bottom:1px solid var(--line)}
+.lb .n{font:400 14px "Press Start 2P",monospace;color:var(--mute)}
+.lb li:nth-child(1) .n{color:var(--y);text-shadow:0 0 10px var(--y)}.lb li:nth-child(2) .n{color:#cfd8ff}.lb li:nth-child(3) .n{color:#ff8a3d}
+.lb .xp{font:400 11px "Press Start 2P",monospace;color:var(--lime)}
+.lb li.me{background:linear-gradient(90deg,rgba(255,47,179,.2),transparent)}
+.side p b{color:var(--cyan)}
+/* achievements */
+.ach{background:#0d0720;border:2px solid var(--line);border-radius:2px}
+.ach .ic{border:2px solid var(--line);border-radius:2px;background:#140b2a}
+.ach b{font:400 11px/1.6 "Press Start 2P",monospace;color:var(--mute)}
+.ach.on{border-color:var(--y);box-shadow:0 0 18px rgba(255,225,74,.35)}
+.ach.on b{color:var(--y)}
+.ach.on .ic{background:#2a2108;border-color:var(--y);box-shadow:0 0 12px rgba(255,225,74,.6)}
+#achN{font-family:"Press Start 2P",monospace}
+/* ledger */
+table{color:var(--ink)}
+th:first-child,td:first-child,thead th{background:#0d0720}
+thead th{border-bottom:2px solid var(--cyan);font-family:"Press Start 2P",monospace;font-size:10px;color:var(--cyan)}
+th,td{border-bottom:1px solid var(--line)}
+tbody tr:hover td{background:#1a0f36}
+td .ok{color:var(--lime);text-shadow:0 0 6px var(--lime)}
+.tfil input[type=checkbox],.tgl input{accent-color:var(--pink)}
+/* notes */
+.notes{background:#08040f;border-top:3px solid var(--pink)}
+.notes h2{font-size:16px;line-height:1.5;color:var(--pink);text-shadow:0 0 10px var(--pink)}
+.notes dt{color:var(--cyan)}
+.src{border-top:1px solid var(--line)}
+/* toasts, bursts, dialog */
+.toast{background:#0a0612;color:var(--ink);border:2px solid var(--y);border-radius:2px;box-shadow:0 0 0 3px #0a0612,0 0 22px rgba(255,225,74,.6);font:400 11px/1.6 "Press Start 2P",monospace}
+.toast small{font-family:"Chakra Petch",sans-serif;font-size:13px;color:var(--mute)}
+.burst{font:400 13px "Press Start 2P",monospace;background:var(--y);color:#0a0612;border:2px solid #0a0612;border-radius:0;box-shadow:0 0 16px var(--y)}
+dialog{background:#0a0612;color:var(--ink);border:3px solid var(--pink);border-radius:2px;box-shadow:0 0 0 4px #0a0612,0 0 0 7px var(--cyan),0 0 60px rgba(255,47,179,.7)}
+dialog::backdrop{background:rgba(5,2,12,.8)}
+dialog h2{font-size:15px;line-height:1.6;color:var(--y);text-shadow:0 0 12px var(--y);animation:blink 1s steps(2) infinite}
+dialog .from span{font:400 18px "Press Start 2P",monospace;color:var(--pink)}
+dialog .lvup{font:400 24px "Press Start 2P",monospace;color:var(--lime);text-shadow:0 0 12px var(--lime),0 0 30px var(--lime);margin:0 0 6px}
+dialog p{color:#d9cff5}
+.conf{width:8px;height:8px;box-shadow:0 0 8px currentColor}
+.reset button{color:var(--mute)}
+@media(max-width:600px){.hero::after{width:52vw;opacity:.18}.pick b{font-size:11px}.pick .val{font-size:14px}.guessv{font-size:26px}}
+</style>
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<dialog id="up"><p class="lvup">LEVEL UP!</p><h2 id="upH">¡Mejora de rating!</h2><div class="from"><div class="rbadge" id="upA">C</div><span aria-hidden="true">→</span><div class="rbadge to" id="upB">CC</div></div><p id="upP"></p><button class="btn pri" id="upX">¡A seguir!</button></dialog>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/3.5.17/d3.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/topojson/1.6.20/topojson.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/datamaps/0.5.9/datamaps.world.min.js"></script>
+<script>
+try{window.WORLD=Datamap.prototype.worldTopo;if(!WORLD){for(var k in Datamap.prototype){var v=Datamap.prototype[k];if(v&&v.type==='Topology'){WORLD=v;break}}}}catch(e){window.WORLD=null}
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script>
+{
+const D={"MEX":{"n":"México","dg":62.1,"yr":2026,"dg0":61.7,"gdp":2176.236,"debt":1351.44,"b":{"r":"BBB","y10":9.196,"pr":6.25,"sb":590.6,"su":410.9,"ap":false,"y2":6.991,"y5":8.311,"cds":97.01,"pd":1.62}},"PRY":{"n":"Paraguay","dg":36.6,"yr":2026,"dg0":38.2,"gdp":64.001,"debt":23.42},"ISR":{"n":"Israel","dg":68.8,"yr":2026,"dg0":67.9,"gdp":746.982,"debt":513.92,"b":{"r":"A","y10":3.985,"pr":3.25,"sb":69.5,"su":-110.2,"ap":false,"y2":3.284,"y5":3.675,"cds":61.39,"pd":1.02}},"CHE":{"n":"Suiza","dg":38.3,"yr":2026,"dg0":40.1,"gdp":1135.739,"debt":434.99,"b":{"r":"AAA","y10":0.625,"pr":0.0,"sb":-266.5,"su":-446.2,"ap":false,"y2":0.375,"y5":0.541,"cds":6.97,"pd":0.12}},"SUR":{"n":"Surinam","dg":85.1,"yr":2026,"dg0":96.9,"gdp":5.981,"debt":5.09},"SOM":{"n":"Somalia","gdp":14.82},"AZE":{"n":"Azerbaiyán","dg":16.5,"yr":2026,"dg0":20.1,"gdp":89.181,"debt":14.71},"COM":{"n":"Comoras","dg":34.7,"yr":2026,"dg0":30.5,"gdp":1.728,"debt":0.6},"TUV":{"n":"Tuvalu","dg":2.5,"yr":2026,"dg0":2.8,"gdp":0.083,"debt":0.0},"ARG":{"n":"Argentina","dg":69.3,"yr":2026,"dg0":80.1,"gdp":768.206,"debt":532.37},"SSD":{"n":"Sudán del Sur","dg":43.2,"yr":2026,"dg0":64.2,"gdp":7.983,"debt":3.45},"VNM":{"n":"Vietnam","dg":28.3,"yr":2026,"dg0":30.5,"gdp":542.13,"debt":153.42,"b":{"r":"BB+","y10":4.52,"pr":4.5,"sb":123.0,"su":-56.7,"ap":false,"y2":3.787,"y5":4.329}},"TGO":{"n":"Togo","dg":64.7,"yr":2026,"dg0":64.9,"gdp":13.141,"debt":8.5},"HTI":{"n":"Haití","dg":10.5,"yr":2026,"dg0":12.3,"gdp":39.389,"debt":4.14},"IRQ":{"n":"Irak","dg":71.1,"yr":2026,"dg0":52.8,"gdp":245.234,"debt":174.36},"MUS":{"n":"Mauricio","dg":87.6,"yr":2026,"dg0":86.8,"gdp":16.944,"debt":14.84,"b":{"r":null,"y10":5.54,"pr":5.0,"sb":225.0,"su":45.3,"ap":false,"y2":4.934,"y5":5.21}},"TKM":{"n":"Turkmenistán","dg":2.9,"yr":2026,"dg0":3.1,"gdp":83.0,"debt":2.41},"BWA":{"n":"Botsuana","dg":40.3,"yr":2026,"dg0":34.0,"gdp":22.125,"debt":8.92,"b":{"r":"BBB-","y10":8.6,"pr":5.5,"sb":531.0,"su":351.3,"ap":true}},"GBR":{"n":"Reino Unido","dg":102.0,"yr":2026,"dg0":102.1,"gdp":4268.446,"debt":4353.81,"b":{"r":"AA","y10":5.249,"pr":4.0,"sb":195.9,"su":16.2,"ap":false,"y2":4.961,"y5":4.95,"cds":24.49,"pd":0.41}},"GAB":{"n":"Gabón","dg":83.7,"yr":2026,"dg0":84.2,"gdp":25.993,"debt":21.76},"ARM":{"n":"Armenia","dg":48.1,"yr":2026,"dg0":46.9,"gdp":32.974,"debt":15.86},"CHL":{"n":"Chile","dg":42.8,"yr":2026,"dg0":41.5,"gdp":402.243,"debt":172.16,"b":{"r":"A","y10":6.075,"pr":4.5,"sb":278.5,"su":98.8,"ap":false,"y2":5.105,"y5":5.635}},"JOR":{"n":"Jordania","dg":82.5,"yr":2026,"dg0":83.6,"gdp":64.88,"debt":53.53,"b":{"r":"BB-","y10":10.251,"pr":6.0,"sb":696.1,"su":516.4,"ap":true}},"FJI":{"n":"Fiyi","dg":78.9,"yr":2026,"dg0":77.1,"gdp":6.568,"debt":5.18},"CPV":{"n":"Cabo Verde","dg":109.9,"yr":2026,"dg0":115.4,"gdp":3.389,"debt":3.72},"BTN":{"n":"Bután","dg":116.2,"yr":2026,"dg0":102.6,"gdp":3.909,"debt":4.54},"NIC":{"n":"Nicaragua","dg":31.7,"yr":2026,"dg0":34.6,"gdp":25.404,"debt":8.05},"ITA":{"n":"Italia","dg":137.9,"yr":2026,"dg0":137.1,"gdp":2701.737,"debt":3725.7,"b":{"r":"BBB+","y10":4.313,"pr":2.65,"sb":102.3,"su":-77.4,"ap":false,"y2":3.53,"y5":3.857,"cds":60.31,"pd":1.01}},"HUN":{"n":"Hungría","dg":78.7,"yr":2026,"dg0":74.6,"gdp":265.911,"debt":209.27,"b":{"r":"BBB-","y10":5.435,"pr":5.5,"sb":214.5,"su":34.8,"ap":false,"y2":5.316,"y5":5.391}},"SLE":{"n":"Sierra Leona","dg":50.1,"yr":2026,"dg0":51.4,"gdp":8.52,"debt":4.27},"WBG":{"n":"Cisjordania y Gaza","dg":55.9,"yr":2025,"gdp":17.167,"debt":9.6},"MMR":{"n":"Myanmar","dg":53.3,"yr":2026,"dg0":51.9,"gdp":83.172,"debt":44.33},"TON":{"n":"Tonga","dg":24.0,"yr":2026,"dg0":26.9,"gdp":0.727,"debt":0.17},"SVN":{"n":"Eslovenia","dg":63.5,"yr":2026,"dg0":65.1,"gdp":88.869,"debt":56.43,"b":{"r":"AA","y10":3.822,"pr":2.65,"sb":53.2,"su":-126.5,"ap":false,"y2":3.18,"y5":3.279}},"SMR":{"n":"San Marino","dg":56.8,"yr":2026,"dg0":59.8,"gdp":2.434,"debt":1.38},"JPN":{"n":"Japón","dg":199.4,"yr":2026,"dg0":204.8,"gdp":4341.986,"debt":8657.92,"b":{"r":"A+","y10":2.771,"pr":1.25,"sb":-51.9,"su":-231.6,"ap":false,"y2":1.882,"y5":2.214,"cds":29.07,"pd":0.48}},"ATG":{"n":"Antigua y Barbuda","dg":66.8,"yr":2026,"dg0":70.2,"gdp":2.391,"debt":1.6},"KOR":{"n":"Corea del Sur","dg":47.3,"yr":2026,"dg0":52.4,"gdp":2245.847,"debt":1062.29,"b":{"r":"AA","y10":3.956,"pr":3.25,"sb":66.6,"su":-113.1,"ap":false,"y2":3.783,"y5":3.835,"cds":22.35,"pd":0.37}},"NPL":{"n":"Nepal","dg":49.4,"yr":2026,"dg0":47.4,"gdp":45.593,"debt":22.52},"GRC":{"n":"Grecia","dg":136.0,"yr":2026,"dg0":146.6,"gdp":304.627,"debt":414.29,"b":{"r":"BBB","y10":4.132,"pr":2.65,"sb":84.2,"su":-95.5,"ap":false,"y2":3.193,"y5":3.547,"cds":48.38,"pd":0.81}},"GMB":{"n":"Gambia","dg":67.4,"yr":2026,"dg0":73.7,"gdp":3.018,"debt":2.03},"FRA":{"n":"Francia","dg":118.5,"yr":2026,"dg0":115.5,"gdp":3554.155,"debt":4211.67,"b":{"r":"A+","y10":4.612,"pr":2.65,"sb":132.2,"su":-47.5,"ap":false,"y2":3.526,"y5":3.999,"cds":84.86,"pd":1.41}},"MDA":{"n":"Moldavia","dg":41.8,"yr":2026,"dg0":39.2,"gdp":22.223,"debt":9.29},"PAN":{"n":"Panamá","dg":56.4,"yr":2026,"dg0":56.6,"gdp":96.471,"debt":54.41},"GTM":{"n":"Guatemala","dg":27.5,"yr":2026,"dg0":26.7,"gdp":132.27,"debt":36.37},"SRB":{"n":"Serbia","dg":42.9,"yr":2026,"dg0":42.2,"gdp":111.204,"debt":47.71,"b":{"r":"BBB-","y10":5.844,"pr":6.0,"sb":255.4,"su":75.7,"ap":false,"y2":5.366,"y5":5.473}},"CMR":{"n":"Camerún","dg":40.1,"yr":2026,"dg0":40.5,"gdp":64.81,"debt":25.99},"PRT":{"n":"Portugal","dg":85.1,"yr":2026,"dg0":89.7,"gdp":375.197,"debt":319.29,"b":{"r":"A+","y10":3.717,"pr":2.65,"sb":42.7,"su":-137.0,"ap":false,"y2":3.085,"y5":3.39,"cds":23.34,"pd":0.39}},"CZE":{"n":"Chequia","dg":45.8,"yr":2026,"dg0":44.2,"gdp":427.953,"debt":196.0,"b":{"r":"AA-","y10":5.298,"pr":4.0,"sb":200.8,"su":21.1,"ap":false,"y2":4.488,"y5":4.739}},"NER":{"n":"Níger","dg":46.3,"yr":2026,"dg0":45.5,"gdp":23.367,"debt":10.82},"IRL":{"n":"Irlanda","dg":33.5,"yr":2026,"dg0":34.8,"gdp":709.972,"debt":237.84,"b":{"r":"AA+","y10":3.388,"pr":2.65,"sb":9.8,"su":-169.9,"ap":false,"y2":3.047,"y5":3.098,"cds":16.84,"pd":0.28}},"ARE":{"n":"Emiratos Árabes Unidos","dg":32.8,"yr":2026,"dg0":33.9,"gdp":661.018,"debt":216.81},"JAM":{"n":"Jamaica","dg":64.3,"yr":2026,"dg0":66.0,"gdp":23.906,"debt":15.37},"ESP":{"n":"España","dg":97.6,"yr":2026,"dg0":100.5,"gdp":2085.276,"debt":2035.23,"b":{"r":"A+","y10":3.835,"pr":2.65,"sb":54.5,"su":-125.2,"ap":false,"y2":3.326,"y5":3.393,"cds":27.76,"pd":0.46}},"UKR":{"n":"Ucrania","dg":111.8,"yr":2026,"dg0":107.1,"gdp":229.406,"debt":256.48,"b":{"r":"CCC+","y10":13.955,"pr":16.5,"sb":1066.5,"su":886.8,"ap":true,"y2":30.73,"y5":22.27}},"BGR":{"n":"Bulgaria","dg":32.9,"yr":2026,"dg0":29.9,"gdp":146.507,"debt":48.2,"b":{"r":"BBB+","y10":5.52,"pr":1.81,"sb":223.0,"su":43.3,"ap":true,"y2":3.548,"y5":3.955}},"YEM":{"n":"Yemen","gdp":10.982},"BDI":{"n":"Burundi","dg":40.4,"yr":2026,"dg0":42.0,"gdp":7.606,"debt":3.07},"AUT":{"n":"Austria","dg":82.4,"yr":2026,"dg0":81.4,"gdp":616.896,"debt":508.32,"b":{"r":"AA+","y10":3.557,"pr":2.65,"sb":26.7,"su":-153.0,"ap":false,"y2":3.181,"y5":3.366,"cds":18.13,"pd":0.3}},"MRT":{"n":"Mauritania","dg":38.3,"yr":2026,"dg0":40.4,"gdp":14.264,"debt":5.46},"BOL":{"n":"Bolivia","dg":100.2,"yr":2026,"dg0":83.3,"gdp":53.843,"debt":53.95},"URY":{"n":"Uruguay","dg":67.7,"yr":2026,"dg0":65.6,"gdp":95.155,"debt":64.42},"LIE":{"n":"Liechtenstein","dg":0.5,"yr":2026,"dg0":0.5,"gdp":9.592,"debt":0.05},"GNB":{"n":"Guinea-Bisáu","dg":73.9,"yr":2026,"dg0":75.1,"gdp":2.944,"debt":2.18},"CAN":{"n":"Canadá","dg":115.6,"yr":2026,"dg0":113.6,"gdp":2490.256,"debt":2878.74,"b":{"r":"AAA","y10":3.844,"pr":2.5,"sb":55.4,"su":-124.3,"ap":false,"y2":3.459,"y5":3.617,"cds":39.6,"pd":0.66}},"BLZ":{"n":"Belice","dg":64.6,"yr":2026,"dg0":66.9,"gdp":3.444,"debt":2.22},"NAM":{"n":"Namibia","dg":67.5,"yr":2026,"dg0":67.5,"gdp":17.938,"debt":12.11,"b":{"r":null,"y10":10.137,"pr":7.0,"sb":684.7,"su":505.0,"ap":false,"y2":8.257,"y5":8.71}},"LSO":{"n":"Lesoto","dg":47.5,"yr":2026,"dg0":49.4,"gdp":3.102,"debt":1.47},"ROU":{"n":"Rumanía","dg":62.6,"yr":2026,"dg0":60.4,"gdp":470.091,"debt":294.28,"b":{"r":"BBB-","y10":7.3,"pr":6.5,"sb":401.0,"su":221.3,"ap":false,"y2":6.8,"y5":7.0}},"CIV":{"n":"Costa de Marfil","dg":57.8,"yr":2026,"dg0":57.1,"gdp":110.446,"debt":63.84},"MDG":{"n":"Madagascar","dg":49.8,"yr":2026,"dg0":47.7,"gdp":20.975,"debt":10.45},"LBY":{"n":"Libia","dg":125.2,"yr":2026,"dg0":153.8,"gdp":56.948,"debt":71.3},"LTU":{"n":"Lituania","dg":44.7,"yr":2026,"dg0":39.5,"gdp":104.721,"debt":46.81,"b":{"r":"A","y10":4.267,"pr":2.65,"sb":97.7,"su":-82.0,"ap":false,"y2":3.573,"y5":3.834}},"MKD":{"n":"Macedonia del Norte","dg":53.8,"yr":2026,"dg0":52.6,"gdp":21.236,"debt":11.42},"SAU":{"n":"Arabia Saudí","dg":35.4,"yr":2026,"dg0":31.8,"gdp":1343.346,"debt":475.54},"RUS":{"n":"Rusia","dg":19.3,"yr":2026,"dg0":16.6,"gdp":2861.156,"debt":552.2,"b":{"r":"NR","y10":17.003,"pr":14.0,"sb":1371.3,"su":1191.6,"ap":false,"y2":15.331,"y5":16.496}},"VEN":{"n":"Venezuela","gdp":124.184},"MDV":{"n":"Maldivas","dg":130.7,"yr":2026,"dg0":129.4,"gdp":8.148,"debt":10.65},"NGA":{"n":"Nigeria","dg":34.6,"yr":2026,"dg0":36.1,"gdp":386.671,"debt":133.79,"b":{"r":"B","y10":16.597,"pr":23.0,"sb":1330.7,"su":1151.0,"ap":false,"y2":16.763,"y5":16.942}},"AND":{"n":"Andorra","dg":27.8,"yr":2026,"dg0":30.3,"gdp":4.916,"debt":1.37},"USA":{"n":"Estados Unidos","dg":126.8,"yr":2026,"dg0":124.4,"gdp":32642.373,"debt":41390.53,"b":{"r":"AA+","y10":5.087,"pr":4.0,"sb":179.7,"su":0.0,"ap":false,"y2":4.866,"y5":4.927,"cds":33.06,"pd":0.55}},"GEO":{"n":"Georgia","dg":33.1,"yr":2026,"dg0":34.3,"gdp":44.109,"debt":14.6},"LVA":{"n":"Letonia","dg":47.0,"yr":2026,"dg0":46.9,"gdp":53.162,"debt":24.99},"BLR":{"n":"Bielorrusia","dg":31.1,"yr":2026,"dg0":31.3,"gdp":108.11,"debt":33.62},"VUT":{"n":"Vanuatu","dg":36.6,"yr":2026,"dg0":36.2,"gdp":1.386,"debt":0.51},"BRA":{"n":"Brasil","dg":97.0,"yr":2026,"dg0":93.3,"gdp":2654.761,"debt":2575.12,"b":{"r":"BB","y10":14.315,"pr":13.75,"sb":1102.5,"su":922.8,"ap":false,"y2":13.698,"y5":14.085,"cds":138.0,"pd":2.3}},"KNA":{"n":"San Cristóbal y Nieves","dg":65.1,"yr":2026,"dg0":58.7,"gdp":1.147,"debt":0.75},"SLV":{"n":"El Salvador","dg":85.0,"yr":2026,"dg0":87.6,"gdp":39.379,"debt":33.47},"OMN":{"n":"Omán","dg":31.1,"yr":2026,"dg0":34.7,"gdp":121.397,"debt":37.75},"TZA":{"n":"Tanzania","dg":48.1,"yr":2026,"dg0":49.8,"gdp":96.181,"debt":46.26},"SEN":{"n":"Senegal","dg":127.7,"yr":2025,"gdp":37.076,"debt":47.35},"IRN":{"n":"Irán","dg":39.1,"yr":2026,"dg0":35.6,"gdp":311.95,"debt":121.97},"KHM":{"n":"Camboya","dg":25.1,"yr":2026,"dg0":25.5,"gdp":54.18,"debt":13.6},"DJI":{"n":"Yibuti","dg":28.7,"yr":2026,"dg0":31.3,"gdp":4.87,"debt":1.4},"CRI":{"n":"Costa Rica","dg":61.8,"yr":2026,"dg0":60.4,"gdp":115.254,"debt":71.23},"BHR":{"n":"Baréin","dg":162.8,"yr":2026,"dg0":144.3,"gdp":46.018,"debt":74.92,"b":{"r":"B","y10":10.34,"pr":4.75,"sb":705.0,"su":525.3,"ap":true,"y2":6.615,"y5":8.012}},"GIN":{"n":"Guinea","dg":34.8,"yr":2026,"dg0":36.3,"gdp":45.307,"debt":15.77},"BHS":{"n":"Bahamas","dg":70.2,"yr":2026,"dg0":71.7,"gdp":18.279,"debt":12.83},"MNE":{"n":"Montenegro","dg":66.8,"yr":2026,"dg0":63.5,"gdp":10.123,"debt":6.76},"BIH":{"n":"Bosnia y Herzegovina","dg":31.4,"yr":2026,"dg0":28.8,"gdp":37.264,"debt":11.7},"COG":{"n":"Rep. del Congo","dg":80.5,"yr":2026,"dg0":100.4,"gdp":19.115,"debt":15.39},"BRB":{"n":"Barbados","dg":93.8,"yr":2026,"dg0":96.2,"gdp":8.256,"debt":7.74},"CAF":{"n":"Rep. Centroafricana","dg":43.5,"yr":2026,"dg0":42.6,"gdp":5.079,"debt":2.21},"DZA":{"n":"Argelia","dg":51.8,"yr":2026,"dg0":52.1,"gdp":331.894,"debt":171.92},"SLB":{"n":"Islas Salomón","dg":32.1,"yr":2026,"dg0":29.6,"gdp":1.866,"debt":0.6},"UGA":{"n":"Uganda","dg":55.1,"yr":2026,"dg0":53.2,"gdp":72.242,"debt":39.81,"b":{"r":"B-","y10":17.32,"pr":12.0,"sb":1403.0,"su":1223.3,"ap":false,"y2":15.823,"y5":16.5}},"LCA":{"n":"Santa Lucía","dg":78.1,"yr":2026,"dg0":76.8,"gdp":2.757,"debt":2.15},"PER":{"n":"Perú","dg":28.6,"yr":2026,"dg0":30.1,"gdp":399.593,"debt":114.28,"b":{"r":"BBB-","y10":6.419,"pr":4.5,"sb":312.9,"su":133.2,"ap":true,"y2":5.05,"y5":5.614}},"KWT":{"n":"Kuwait","dg":26.6,"yr":2026,"dg0":14.6,"gdp":146.911,"debt":39.08},"TTO":{"n":"Trinidad y Tobago","dg":84.6,"yr":2026,"dg0":84.0,"gdp":26.818,"debt":22.69},"BEN":{"n":"Benín","dg":58.1,"yr":2026,"dg0":59.3,"gdp":27.41,"debt":15.93},"BEL":{"n":"Bélgica","dg":109.8,"yr":2026,"dg0":107.9,"gdp":772.699,"debt":848.42,"b":{"r":"AA-","y10":4.282,"pr":2.65,"sb":99.2,"su":-80.5,"ap":false,"y2":3.494,"y5":3.846,"cds":45.69,"pd":0.76}},"SWE":{"n":"Suecia","dg":35.1,"yr":2026,"dg0":34.5,"gdp":745.081,"debt":261.52,"b":{"r":"AAA","y10":3.025,"pr":2.0,"sb":-26.5,"su":-206.2,"ap":false,"y2":2.75,"y5":2.849,"cds":9.58,"pd":0.16}},"TWN":{"n":"Taiwán","dg":21.1,"yr":2026,"dg0":23.6,"gdp":1019.596,"debt":215.13,"b":{"r":"AA+","y10":1.88,"pr":2.0,"sb":-141.0,"su":-320.7,"ap":false,"y2":1.46,"y5":1.78}},"MLI":{"n":"Malí","dg":39.7,"yr":2026,"dg0":40.3,"gdp":34.909,"debt":13.86},"FSM":{"n":"Micronesia","dg":7.7,"yr":2026,"dg0":8.8,"gdp":0.531,"debt":0.04},"COD":{"n":"RD del Congo","dg":23.7,"yr":2026,"dg0":20.4,"gdp":122.281,"debt":28.98},"LKA":{"n":"Sri Lanka","dg":95.2,"yr":2026,"dg0":96.8,"gdp":110.68,"debt":105.37,"b":{"r":"CCC+","y10":12.439,"pr":9.0,"sb":914.9,"su":735.2,"ap":false,"y2":10.764,"y5":11.484}},"LAO":{"n":"Laos","dg":79.8,"yr":2026,"dg0":88.8,"gdp":18.388,"debt":14.67},"MLT":{"n":"Malta","dg":46.4,"yr":2026,"dg0":46.2,"gdp":30.508,"debt":14.16,"b":{"r":"A-","y10":4.176,"pr":2.65,"sb":88.6,"su":-91.1,"ap":false,"y2":3.265,"y5":3.585}},"NZL":{"n":"Nueva Zelanda","dg":57.1,"yr":2026,"dg0":54.7,"gdp":273.395,"debt":156.11,"b":{"r":"AA+","y10":4.813,"pr":2.75,"sb":152.3,"su":-27.4,"ap":false,"y2":3.928,"y5":4.325}},"SYC":{"n":"Seychelles","dg":52.7,"yr":2026,"dg0":51.2,"gdp":2.366,"debt":1.25},"GUY":{"n":"Guyana","dg":25.3,"yr":2026,"dg0":28.9,"gdp":40.341,"debt":10.21},"WSM":{"n":"Samoa","dg":18.6,"yr":2026,"dg0":21.2,"gdp":1.347,"debt":0.25},"PLW":{"n":"Palaos","dg":53.8,"yr":2026,"dg0":52.8,"gdp":0.373,"debt":0.2},"SVK":{"n":"Eslovaquia","dg":62.2,"yr":2026,"dg0":61.4,"gdp":167.062,"debt":103.91,"b":{"r":"A","y10":4.17,"pr":2.65,"sb":88.0,"su":-91.7,"ap":false,"y2":3.498,"y5":3.77}},"GRD":{"n":"Granada","dg":66.8,"yr":2026,"dg0":69.4,"gdp":1.554,"debt":1.04},"GNQ":{"n":"Guinea Ecuatorial","dg":32.9,"yr":2026,"dg0":35.4,"gdp":14.28,"debt":4.7},"DMA":{"n":"Dominica","dg":99.7,"yr":2026,"dg0":99.9,"gdp":0.788,"debt":0.79},"UVK":{"n":"Kosovo","dg":18.1,"yr":2026,"dg0":17.5,"gdp":14.154,"debt":2.56},"HND":{"n":"Honduras","dg":44.0,"yr":2026,"dg0":40.3,"gdp":40.969,"debt":18.03},"ZMB":{"n":"Zambia","dg":82.1,"yr":2026,"dg0":100.6,"gdp":42.384,"debt":34.8,"b":{"r":"CCC+","y10":16.33,"pr":10.75,"sb":1304.0,"su":1124.3,"ap":false,"y2":11.49,"y5":13.89}},"STP":{"n":"Santo Tomé y Príncipe","dg":55.9,"yr":2026,"dg0":59.1,"gdp":1.123,"debt":0.63},"PRI":{"n":"Puerto Rico","dg":18.2,"yr":2026,"dg0":17.6,"gdp":133.222,"debt":24.25},"ZAF":{"n":"Sudáfrica","dg":78.0,"yr":2026,"dg0":78.4,"gdp":489.083,"debt":381.48,"b":{"r":"BB","y10":8.735,"pr":7.25,"sb":544.5,"su":364.8,"ap":false,"y2":7.206,"y5":8.175,"cds":143.48,"pd":2.39}},"TCD":{"n":"Chad","dg":31.1,"yr":2026,"dg0":33.3,"gdp":25.237,"debt":7.85},"LUX":{"n":"Luxemburgo","dg":28.5,"yr":2026,"dg0":26.5,"gdp":108.33,"debt":30.87},"RWA":{"n":"Ruanda","dg":63.4,"yr":2026,"dg0":64.7,"gdp":18.673,"debt":11.84},"THA":{"n":"Tailandia","dg":67.2,"yr":2026,"dg0":64.7,"gdp":599.115,"debt":402.61,"b":{"r":"BBB+","y10":1.905,"pr":1.0,"sb":-138.5,"su":-318.2,"ap":false,"y2":1.188,"y5":1.52}},"BGD":{"n":"Bangladés","dg":40.5,"yr":2026,"dg0":42.0,"gdp":506.357,"debt":205.07,"b":{"r":"B+","y10":9.36,"pr":9.5,"sb":607.0,"su":427.3,"ap":false,"y2":8.38,"y5":8.41}},"KEN":{"n":"Kenia","dg":72.9,"yr":2026,"dg0":71.3,"gdp":151.151,"debt":110.19,"b":{"r":"B","y10":12.47,"pr":8.75,"sb":918.0,"su":738.3,"ap":false,"y2":9.281,"y5":9.39}},"COL":{"n":"Colombia","dg":59.5,"yr":2026,"dg0":59.9,"gdp":572.735,"debt":340.78,"b":{"r":"BB-","y10":12.892,"pr":12.25,"sb":960.2,"su":780.5,"ap":false,"y2":12.291,"y5":12.807}},"TJK":{"n":"Tayikistán","dg":18.3,"yr":2026,"dg0":18.6,"gdp":21.114,"debt":3.86},"ABW":{"n":"Aruba","dg":59.6,"yr":2026,"dg0":64.8,"gdp":4.679,"debt":2.79},"DNK":{"n":"Dinamarca","dg":26.4,"yr":2026,"dg0":27.4,"gdp":499.354,"debt":131.83,"b":{"r":"AAA","y10":3.091,"pr":2.1,"sb":-19.9,"su":-199.6,"ap":false,"y2":2.858,"y5":2.967,"cds":9.97,"pd":0.17}},"DEU":{"n":"Alemania","dg":64.6,"yr":2026,"dg0":62.7,"gdp":5471.299,"debt":3534.46,"b":{"r":"AAA","y10":3.29,"pr":2.65,"sb":0.0,"su":-179.7,"ap":false,"y2":3.124,"y5":3.125,"cds":12.54,"pd":0.21}},"BRN":{"n":"Brunéi","dg":1.3,"yr":2026,"dg0":1.6,"gdp":18.873,"debt":0.25},"SGP":{"n":"Singapur","dg":166.4,"yr":2026,"dg0":165.7,"gdp":667.889,"debt":1111.37,"b":{"r":"AAA","y10":2.216,"pr":1.4,"sb":-107.4,"su":-287.1,"ap":false,"y2":2.005,"y5":2.036}},"CHN":{"n":"China","dg":104.4,"yr":2026,"dg0":98.6,"gdp":21546.403,"debt":22494.44,"b":{"r":"A+","y10":1.545,"pr":3.0,"sb":-174.5,"su":-354.2,"ap":false,"y2":1.183,"y5":1.356,"cds":33.59,"pd":0.56}},"IDN":{"n":"Indonesia","dg":41.7,"yr":2026,"dg0":40.9,"gdp":1479.954,"debt":617.14,"b":{"r":"BBB","y10":7.787,"pr":6.0,"sb":449.7,"su":270.0,"ap":false,"y2":7.092,"y5":7.729,"cds":103.97,"pd":1.73}},"ZWE":{"n":"Zimbabue","dg":33.5,"yr":2026,"dg0":38.0,"gdp":65.916,"debt":22.08},"LBN":{"n":"Líbano","dg":139.4,"yr":2025,"gdp":34.494,"debt":48.08},"MHL":{"n":"Islas Marshall","dg":13.9,"yr":2026,"dg0":8.8,"gdp":0.338,"debt":0.05},"CYP":{"n":"Chipre","dg":51.4,"yr":2026,"dg0":55.0,"gdp":44.292,"debt":22.77,"b":{"r":"A-","y10":3.783,"pr":2.65,"sb":49.3,"su":-130.4,"ap":false}},"AUS":{"n":"Australia","dg":52.6,"yr":2026,"dg0":51.9,"gdp":2110.657,"debt":1110.21,"b":{"r":"AAA","y10":4.894,"pr":4.85,"sb":160.4,"su":-19.3,"ap":false,"y2":4.771,"y5":4.553,"cds":16.41,"pd":0.27}},"KAZ":{"n":"Kazajistán","dg":23.8,"yr":2026,"dg0":24.3,"gdp":397.921,"debt":94.71,"b":{"r":"BBB-","y10":13.917,"pr":15.75,"sb":1062.7,"su":883.0,"ap":false,"y2":15.379,"y5":14.284}},"MWI":{"n":"Malaui","dg":78.0,"yr":2026,"dg0":96.6,"gdp":18.309,"debt":14.28},"ALB":{"n":"Albania","dg":49.7,"yr":2026,"dg0":53.8,"gdp":32.769,"debt":16.29},"MOZ":{"n":"Mozambique","dg":91.0,"yr":2026,"dg0":90.3,"gdp":24.769,"debt":22.54},"AFG":{"n":"Afganistán","dg":7.6,"yr":2025,"gdp":19.711,"debt":1.5},"MNG":{"n":"Mongolia","dg":44.1,"yr":2026,"dg0":45.0,"gdp":31.131,"debt":13.73},"MAC":{"n":"Macao","gdp":54.656},"ISL":{"n":"Islandia","dg":54.6,"yr":2026,"dg0":56.7,"gdp":42.772,"debt":23.35,"b":{"r":"A+","y10":6.762,"pr":8.0,"sb":347.2,"su":167.5,"ap":false,"y2":7.463,"y5":7.184}},"KIR":{"n":"Kiribati","dg":7.7,"yr":2026,"dg0":8.0,"gdp":0.402,"debt":0.03},"FIN":{"n":"Finlandia","dg":90.6,"yr":2026,"dg0":88.4,"gdp":338.564,"debt":306.74,"b":{"r":"AA+","y10":3.677,"pr":2.65,"sb":38.7,"su":-141.0,"ap":false,"y2":3.183,"y5":3.383,"cds":15.35,"pd":0.26}},"TUN":{"n":"Túnez","dg":86.1,"yr":2026,"dg0":81.7,"gdp":62.738,"debt":54.02},"NLD":{"n":"Países Bajos","dg":45.4,"yr":2026,"dg0":44.7,"gdp":1423.856,"debt":646.43,"b":{"r":"AAA","y10":3.415,"pr":2.65,"sb":12.5,"su":-167.2,"ap":false,"y2":3.141,"y5":3.188,"cds":13.11,"pd":0.22}},"VCT":{"n":"San Vicente y las Granadinas","dg":111.6,"yr":2026,"dg0":107.7,"gdp":1.27,"debt":1.42},"NOR":{"n":"Noruega","dg":40.0,"yr":2026,"dg0":54.0,"gdp":651.712,"debt":260.68,"b":{"r":"AAA","y10":4.235,"pr":4.5,"sb":94.5,"su":-85.2,"ap":false,"y2":4.673,"y5":4.335}},"ECU":{"n":"Ecuador","dg":54.5,"yr":2025,"gdp":130.321,"debt":71.02},"TUR":{"n":"Turquía","dg":22.5,"yr":2026,"dg0":23.7,"gdp":1817.987,"debt":409.05,"b":{"r":"BB-","y10":34.83,"pr":36.0,"sb":3154.0,"su":2974.3,"ap":false,"y2":38.07,"y5":37.09,"cds":274.87,"pd":4.58}},"IND":{"n":"India","dg":83.1,"yr":2026,"dg0":84.3,"gdp":4060.207,"debt":3374.03,"b":{"r":"BBB","y10":7.297,"pr":5.5,"sb":400.7,"su":221.0,"ap":false,"y2":6.903,"y5":7.181,"cds":87.67,"pd":1.46}},"MYS":{"n":"Malasia","dg":69.2,"yr":2026,"dg0":70.5,"gdp":547.1,"debt":378.59,"b":{"r":"A-","y10":3.817,"pr":2.75,"sb":52.7,"su":-127.0,"ap":false,"y2":3.231,"y5":3.591}},"MAR":{"n":"Marruecos","dg":66.6,"yr":2026,"dg0":66.6,"gdp":195.632,"debt":130.29,"b":{"r":"BBB-","y10":3.809,"pr":2.25,"sb":51.9,"su":-127.8,"ap":false,"y2":2.663,"y5":3.137}},"POL":{"n":"Polonia","dg":66.6,"yr":2026,"dg0":59.7,"gdp":1133.088,"debt":754.64,"b":{"r":"A-","y10":6.132,"pr":3.75,"sb":284.2,"su":104.5,"ap":false,"y2":4.658,"y5":5.563}},"PAK":{"n":"Pakistán","dg":69.8,"yr":2026,"dg0":72.8,"gdp":450.134,"debt":314.19,"b":{"r":"B-","y10":12.67,"pr":12.0,"sb":938.0,"su":758.3,"ap":false,"y2":12.175,"y5":12.467}},"AGO":{"n":"Angola","dg":51.5,"yr":2026,"dg0":52.9,"gdp":157.297,"debt":81.01},"EST":{"n":"Estonia","dg":27.5,"yr":2026,"dg0":24.0,"gdp":51.029,"debt":14.03},"ETH":{"n":"Etiopía","dg":40.7,"yr":2026,"dg0":43.3,"gdp":127.145,"debt":51.75},"TLS":{"n":"Timor Oriental","dg":13.9,"yr":2026,"dg0":13.3,"gdp":2.17,"debt":0.3},"ERI":{"n":"Eritrea","gdp":1.982},"DOM":{"n":"Rep. Dominicana","dg":57.2,"yr":2026,"dg0":59.0,"gdp":145.362,"debt":83.15},"LBR":{"n":"Liberia","dg":54.0,"yr":2026,"dg0":55.1,"gdp":5.715,"debt":3.09},"SDN":{"n":"Sudán","dg":334.4,"yr":2026,"dg0":204.4,"gdp":30.861,"debt":103.2},"EGY":{"n":"Egipto","dg":84.0,"yr":2026,"dg0":86.8,"gdp":442.886,"debt":372.02,"b":{"r":"B","y10":24.04,"pr":20.0,"sb":2075.0,"su":1895.3,"ap":false,"y2":25.75,"y5":24.36,"cds":354.32,"pd":5.91}},"UZB":{"n":"Uzbekistán","dg":27.6,"yr":2026,"dg0":28.6,"gdp":178.167,"debt":49.17},"HKG":{"n":"Hong Kong","dg":14.1,"yr":2026,"dg0":12.1,"gdp":455.156,"debt":64.18,"b":{"r":"AA+","y10":4.045,"pr":4.25,"sb":75.5,"su":-104.2,"ap":false,"y2":3.778,"y5":3.864}},"NRU":{"n":"Nauru","dg":2.6,"yr":2026,"dg0":12.2,"gdp":0.196,"debt":0.01},"QAT":{"n":"Catar","dg":46.4,"yr":2026,"dg0":42.5,"gdp":203.044,"debt":94.21,"b":{"r":"AA","y10":5.826,"pr":4.6,"sb":253.6,"su":73.9,"ap":true}},"BFA":{"n":"Burkina Faso","dg":51.0,"yr":2026,"dg0":53.2,"gdp":32.408,"debt":16.53},"KGZ":{"n":"Kirguistán","dg":34.0,"yr":2026,"dg0":39.4,"gdp":26.687,"debt":9.07},"HRV":{"n":"Croacia","dg":56.3,"yr":2026,"dg0":56.3,"gdp":115.915,"debt":65.26,"b":{"r":"A","y10":3.862,"pr":2.65,"sb":57.2,"su":-122.5,"ap":false,"y2":3.606,"y5":3.747}},"SWZ":{"n":"Esuatini","dg":52.5,"yr":2026,"dg0":44.8,"gdp":6.054,"debt":3.18},"PHL":{"n":"Filipinas","dg":60.5,"yr":2026,"dg0":59.1,"gdp":501.692,"debt":303.52,"b":{"r":"BBB+","y10":7.856,"pr":5.5,"sb":456.6,"su":276.9,"ap":false,"y2":7.246,"y5":7.59}},"GHA":{"n":"Ghana","dg":51.7,"yr":2026,"dg0":48.8,"gdp":128.638,"debt":66.51},"PNG":{"n":"Papúa Nueva Guinea","dg":46.8,"yr":2026,"dg0":51.6,"gdp":36.296,"debt":16.99}};
+const WORLD_RATIO=94.6;
+const nf=(v,d=1)=>v==null?'—':v.toLocaleString('es-ES',{minimumFractionDigits:d,maximumFractionDigits:d});
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=bn=>{if(bn==null)return'—';if(bn>=1000)return nf(bn/1000,1)+' bill. $';if(bn>=1)return nf(bn,bn>=100?0:1)+' mil M$';return nf(bn*1000,0)+' M$'};
+const pct=(v,d=1)=>v==null?'—':nf(v,d)+' %';
+const bp=v=>v==null?'—':(v>0?'+':'')+nf(v,0)+' pb';
+const $=id=>document.getElementById(id);
+const RM=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pickR=(a,r=Math.random)=>a[Math.floor(r()*a.length)];
+const dayStr=d=>{d=d||new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const yest=()=>{const d=new Date();d.setDate(d.getDate()-1);return dayStr(d)};
+const seeded=s=>{let h=1779033703^s.length;for(let i=0;i<s.length;i++){h=Math.imul(h^s.charCodeAt(i),3432918353);h=h<<13|h>>>19}return()=>{h=Math.imul(h^h>>>16,2246822507);h=Math.imul(h^h>>>13,3266489909);h^=h>>>16;return(h>>>0)/4294967296}};
+const BLUE=['#123247','#0f4f68','#0b6f8c','#0896b6','#16bfe0','#4fe3ff','#c4f8ff'];
+const ORNG=['#3a1440','#5c1a63','#84208a','#ae27a6','#d830bd','#ff5fd6','#ffc2f0'];
+const M={
+ dg:{lab:'Deuda / PIB',get:c=>c.dg,th:[30,60,90,120,150,200],pal:BLUE,f:v=>pct(v,0),fl:v=>pct(v,1)},
+ debt:{lab:'Deuda total',get:c=>c.debt,th:[10,50,200,500,2000,10000],pal:BLUE,f:money,fl:money},
+ y10:{lab:'Bono 10 años',get:c=>c.b&&c.b.y10,th:[2,3,4,5,7,10],pal:ORNG,f:v=>pct(v,0),fl:v=>pct(v,2)},
+ sb:{lab:'Prima vs Bund',get:c=>c.b&&c.b.sb,th:[0,50,100,200,400,800],pal:ORNG,f:v=>nf(v,0)+' pb',fl:bp},
+ cds:{lab:'CDS 5 años',get:c=>c.b&&c.b.cds,th:[15,25,40,60,100,200],pal:ORNG,f:v=>nf(v,0),fl:v=>v==null?'—':nf(v,1)+' pb'}
+};
+const DOTS={SGP:[103.82,1.35],HKG:[114.17,22.32],MLT:[14.45,35.9],BHR:[50.55,26.07],MUS:[57.55,-20.25],MAC:[113.55,22.2],CPV:[-23.6,15.1],MDV:[73.5,4.2],BRB:[-59.55,13.15],SYC:[55.45,-4.62]};
+const ALIAS={KOS:'UVK','-99':null};
+const all=Object.entries(D);
+const STANDALONE=!(window.claude&&window.claude.use);
+
+/* =========== ranks =========== */
+const NOTCH=['C','CC','CCC−','CCC','CCC+','B−','B','B+','BB−','BB','BB+','BBB−','BBB','BBB+','A−','A','A+','AA−','AA','AA+','AAA'];
+const TH=NOTCH.map((_,i)=>Math.round(25*Math.pow(i,1.75)));
+const TIERS=[
+ {from:0,to:1,name:'Impago técnico',title:'Becario en apuros',perk:null},
+ {from:2,to:4,name:'Bono basura',title:'Cazador de gangas',perk:null},
+ {from:5,to:7,name:'Altamente especulativo',title:'Analista junior',perk:'B−: modo experto en «¿Quién debe más?» (sin pistas, XP ×2)'},
+ {from:8,to:10,name:'Especulativo',title:'Trader de deuda',perk:'BB−: desbloquea «Ordena la escalera»'},
+ {from:11,to:13,name:'Grado de inversión',title:'Gestor de bonos',perk:'BBB−: desbloquea «Contrarreloj»'},
+ {from:14,to:19,name:'Alta calidad',title:'Estratega soberano',perk:'A−: +10 % de XP permanente · AA−: marco dorado en la clasificación'},
+ {from:20,to:20,name:'Triple A',title:'Banquero central',perk:'AAA: puedes reestructurar y ganar una estrella de prestigio'}
+];
+const notchOf=xp=>{let i=0;while(i<NOTCH.length-1&&xp>=TH[i+1])i++;return i};
+const tierOf=n=>TIERS.findIndex(t=>n>=t.from&&n<=t.to);
+const SPR=['....hhhh....','...hhhhhh...','...ssssss...','...sesses...','...ssssss...','....smms....','..cccTTccc..','.ccccTTcccc.','.cc.cTTc.cc.','.ss.cccc.ss.','....cccc....','....p..p....','...pp..pp...'];
+const COAT=['#6b6585','#a0673f','#ff8a3d','#3d7bff','#22e6ff','#b6ff3b','#ff2fb3'];
+function spriteCells(t){let r=SPR.slice();
+ if(t===0){r[6]='..ccc..ccc..';r[7]='.cc.c..c.cc.';r[8]='.c..c..c..c.'}
+ if(t>=4)r[3]='...gggggg...';
+ if(t>=6){r[0]='...y.yy.y...';r[1]='...yyyyyy...'}
+ const P={h:'#3a2550',s:'#f6c79e',e:'#0a0612',m:'#c2405e',c:COAT[t],T:t===0?COAT[0]:t>=6?'#ffe14a':t===5?'#8b5cff':'#ff2fb3',p:'#4a3d7a',g:'#0a0612',y:'#ffe14a'};
+ const out=[];r.forEach((row,y)=>[...row].forEach((ch,x)=>{if(P[ch])out.push([x,y,P[ch]])}));if(t>=4)out.push([4,3,'#22e6ff']);return out}
+function sprite(t){return spriteCells(t).map(([x,y,c])=>`<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`).join('')}
+function drawIcon(size,t){const c=document.createElement('canvas');c.width=c.height=size;const g=c.getContext('2d'),u=size/256;
+ const bg=g.createLinearGradient(0,0,0,size);bg.addColorStop(0,'#0a0612');bg.addColorStop(.6,'#1a0838');bg.addColorStop(1,'#3a0b4f');g.fillStyle=bg;g.fillRect(0,0,size,size);
+ g.strokeStyle='rgba(255,47,179,.55)';g.lineWidth=2*u;for(let i=0;i<6;i++){const y=size*(.72+i*.05);g.beginPath();g.moveTo(0,y);g.lineTo(size,y);g.stroke()}
+ g.fillStyle='rgba(255,90,160,.9)';g.beginPath();g.arc(size*.5,size*.46,size*.33,0,Math.PI*2);g.fill();
+ const s=Math.floor(15*u),ox=Math.round((size-12*s)/2),oy=Math.round(size*.15);spriteCells(t==null?6:t).forEach(([x,y,col])=>{g.fillStyle=col;g.fillRect(ox+x*s,oy+y*s,s,s)});
+ g.strokeStyle='#22e6ff';g.lineWidth=8*u;g.strokeRect(4*u,4*u,size-8*u,size-8*u);return c.toDataURL('image/png')}
+
+/* =========== save =========== */
+const blank=()=>({v:3,xp:0,life:0,prest:0,seen:[],metrics:[],hlBest:0,gsBest:0,laBest:0,laPerfect:0,ruBest:0,snipe:0,expertWins:0,badges:[],daily:{last:'',streak:0,best:0,day:'',res:[]},board:true,at:0});
+let S=blank();
+try{const r=JSON.parse(localStorage.getItem('dm-game3')||'null');if(r)S=Object.assign(blank(),r);else{const o=JSON.parse(localStorage.getItem('dm-game')||'null');if(o){S.xp=S.life=o.xp||0;S.seen=o.seen||[];S.metrics=o.metrics||[];S.hlBest=o.hlBest||0;S.gsBest=o.gsBest||0;S.snipe=o.snipe||0}}}catch(e){}
+const U=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
+function merge(a,b){const hi=(b.life||0)>(a.life||0)?b:a,lo=hi===a?b:a;const m=Object.assign(blank(),lo,hi);
+ m.seen=U(a.seen,b.seen);m.metrics=U(a.metrics,b.metrics);m.badges=U(a.badges,b.badges);
+ ['hlBest','gsBest','laBest','laPerfect','ruBest','snipe','expertWins'].forEach(k=>m[k]=Math.max(a[k]||0,b[k]||0));
+ const da=a.daily||{},db_=b.daily||{};m.daily=(da.last||'')>=(db_.last||'')?Object.assign({},blank().daily,da):Object.assign({},blank().daily,db_);m.daily.best=Math.max(da.best||0,db_.best||0);
+ return m}
+let cloud={db:null,uid:null,user:null,ro:false,ok:false};
+let wTimer=null,writing=false,dirty=false;
+function save(){S.at=Date.now();try{localStorage.setItem('dm-game3',JSON.stringify(S))}catch(e){}dirty=true;clearTimeout(wTimer);wTimer=setTimeout(flush,1500)}
+async function flush(){
+ if(!cloud.ok||cloud.ro||writing||!dirty)return;writing=true;dirty=false;
+ try{await cloud.db.doc('data/users/'+cloud.uid+'/save').set(JSON.parse(JSON.stringify(S)));
+  const lref=cloud.db.doc('leaders/'+cloud.uid);
+  if(S.board)await lref.set({life:S.life,notch:notchOf(S.xp),prest:S.prest,stamps:S.seen.length,hl:S.hlBest,day:S.daily.best,at:Date.now()});else await lref.delete();
+  syncUI('on','Progreso sincronizado con tu cuenta')}
+ catch(e){if(e&&e.code==='invalid_argument'){cloud.ro=true;syncUI('err','Sin permiso para guardar en la nube: progreso solo en este navegador')}else{syncUI('err','No se pudo sincronizar; se reintentará');dirty=true}}
+ writing=false;if(dirty&&!cloud.ro)wTimer=setTimeout(flush,4000)}
+function syncUI(cls,t){$('sync').className='sync '+cls;$('syncT').textContent=t}
+
+/* =========== XP, HUD, effects =========== */
+const dailyLive=()=>(S.daily.last===dayStr()||S.daily.last===yest())?S.daily.streak:0;
+const mult=()=>1+0.1*S.prest+(notchOf(S.xp)>=14?0.1:0)+0.05*Math.min(dailyLive(),6);
+function hud(){
+ const n=notchOf(S.xp),t=tierOf(n),a=TH[n],b=TH[Math.min(n+1,20)],p=n>=20?100:(S.xp-a)/(b-a)*100;
+ const rb=$('rB');rb.textContent=NOTCH[n];rb.className='rbadge t'+t;$('av').innerHTML=sprite(t);
+ $('rT').textContent=TIERS[t].title;$('rS').textContent=TIERS[t].name+' · '+nf(S.life,0)+' XP de por vida';
+ $('rStars').textContent='★'.repeat(S.prest);$('rMult').textContent='×'+nf(mult(),2)+' XP';
+ $('xpf').style.width=p+'%';$('xpb').setAttribute('aria-valuenow',Math.round(p));
+ $('xpA').textContent=n>=20?'Cima alcanzada':(S.xp-a)+' / '+(b-a)+' XP';$('xpB').textContent=n>=20?'¡Reestructura para ganar ★!':'siguiente: '+NOTCH[n+1];
+ $('sPass').textContent=S.seen.length;$('sDay').textContent=dailyLive();$('sStreak').textContent=S.hlBest;$('sBadge').textContent=S.badges.length+'/'+ACH.length;
+ locks();ladder();
+}
+function toast(t,sub){const el=document.createElement('div');el.className='toast';el.innerHTML=esc(t)+(sub?'<small>'+esc(sub)+'</small>':'');$('toasts').appendChild(el);setTimeout(()=>el.remove(),3800)}
+function burst(n,src){let x=innerWidth-140,y=innerHeight-90;if(src){const r=src.getBoundingClientRect();x=r.left+r.width/2-30;y=r.top+10}const b=document.createElement('div');b.className='burst';b.textContent='+'+n+' XP';b.style.left=Math.max(8,Math.min(innerWidth-110,x))+'px';b.style.top=Math.max(8,Math.min(innerHeight-40,y))+'px';document.body.appendChild(b);setTimeout(()=>b.remove(),1000)}
+function confetti(){if(RM())return;const cs=['#ffe14a','#b6ff3b','#ff2fb3','#22e6ff','#8b5cff'];for(let i=0;i<60;i++){const c=document.createElement('i');c.className='conf';c.style.left=Math.random()*100+'vw';c.style.background=cs[i%5];c.style.color=cs[i%5];c.style.animationDelay=Math.random()*.5+'s';c.style.animationDuration=1.2+Math.random()*.9+'s';document.body.appendChild(c);setTimeout(()=>c.remove(),2600)}}
+const PERKS={5:'Modo experto desbloqueado en «¿Quién debe más?».',8:'Nuevo juego: «Ordena la escalera».',11:'Nuevo juego: «Contrarreloj». Ya eres grado de inversión.',14:'+10 % de experiencia permanente.',17:'Marco dorado en la clasificación.',20:'Puedes reestructurar tu deuda para ganar prestigio.'};
+let upQ=[];
+function rankUp(a,b){upQ.push([a,b]);if(!$('up').open)nextUp()}
+function nextUp(){const x=upQ.shift();if(!x)return;const [a,b]=x;$('upA').textContent=NOTCH[a];$('upA').className='rbadge t'+tierOf(a);$('upB').textContent=NOTCH[b];$('upB').className='rbadge to t'+tierOf(b);
+ $('upH').textContent=tierOf(b)>tierOf(a)?'¡Nuevo tramo: '+TIERS[tierOf(b)].name+'!':'¡Mejora de rating!';
+ let p='Tu título: '+TIERS[tierOf(b)].title+'.';for(let i=a+1;i<=b;i++)if(PERKS[i])p+=' '+PERKS[i];$('upP').textContent=p;
+ try{$('up').showModal()}catch(e){toast('Sube tu rating a '+NOTCH[b],p)}confetti()}
+$('upX').addEventListener('click',()=>{$('up').close();setTimeout(nextUp,200)});
+function gain(n,src){
+ const amt=Math.max(1,Math.round(n*mult()));const n0=notchOf(S.xp);S.xp+=amt;S.life+=amt;burst(amt,src);
+ checkAch(true);const n1=notchOf(S.xp);if(n1>n0)rankUp(n0,n1);save();hud();
+ if(n1>n0){const r=$('rB');r.classList.remove('pop');void r.offsetWidth;r.classList.add('pop')}
+}
+
+/* =========== achievements =========== */
+const cnt=f=>S.seen.filter(k=>D[k]&&f(D[k])).length;
+const ACH=[
+ {id:'p1',ic:'🧭',t:'Primer sello',d:'Abre la ficha de un país',n:1,v:()=>S.seen.length},
+ {id:'p10',ic:'🧳',t:'Trotamundos',d:'Sella 10 países',n:10,v:()=>S.seen.length},
+ {id:'p50',ic:'🌍',t:'Ciudadano del mundo',d:'Sella 50 países',n:50,v:()=>S.seen.length},
+ {id:'p150',ic:'🛂',t:'Pasaporte lleno',d:'Sella 150 países',n:150,v:()=>S.seen.length},
+ {id:'mt',ic:'🔭',t:'Mirada de analista',d:'Prueba los 5 indicadores del mapa',n:5,v:()=>S.metrics.length},
+ {id:'aaa',ic:'💎',t:'Club AAA',d:'Visita 5 países con rating AAA',n:5,v:()=>cnt(c=>c.b&&c.b.r==='AAA')},
+ {id:'junk',ic:'🔥',t:'Cazador de riesgo',d:'Visita un país con rating CCC o peor',n:1,v:()=>cnt(c=>c.b&&/^CC|^NR/.test(c.b.r||''))},
+ {id:'g7',ic:'🏛️',t:'Cumbre del G7',d:'Visita los siete países del G7',n:7,v:()=>['USA','JPN','DEU','GBR','FRA','ITA','CAN'].filter(k=>S.seen.includes(k)).length},
+ {id:'h200',ic:'🏔️',t:'Al borde del abismo',d:'Visita un país con deuda superior al 150 % del PIB',n:1,v:()=>cnt(c=>c.dg>150)},
+ {id:'s5',ic:'⚡',t:'Racha de 5',d:'Acierta 5 duelos seguidos',n:5,v:()=>S.hlBest},
+ {id:'s10',ic:'🏆',t:'Racha de 10',d:'Acierta 10 duelos seguidos',n:10,v:()=>S.hlBest},
+ {id:'ex',ic:'🧪',t:'Sin red',d:'Gana 10 duelos en modo experto',n:10,v:()=>S.expertWins},
+ {id:'sn',ic:'🎯',t:'Francotirador',d:'Adivina una cifra con menos de 3 puntos de error',n:1,v:()=>S.snipe},
+ {id:'gs',ic:'🧠',t:'Oráculo',d:'Consigue 400 puntos en Adivina la cifra',n:400,v:()=>S.gsBest},
+ {id:'la',ic:'🪜',t:'Escalador',d:'Ordena una escalera perfecta',n:1,v:()=>S.laPerfect},
+ {id:'ru',ic:'⏱️',t:'Velocista',d:'15 aciertos en una contrarreloj',n:15,v:()=>S.ruBest},
+ {id:'d3',ic:'📅',t:'Constancia',d:'Completa el reto del día 3 días seguidos',n:3,v:()=>S.daily.best},
+ {id:'d7',ic:'🗓️',t:'Semana perfecta',d:'Completa el reto del día 7 días seguidos',n:7,v:()=>S.daily.best},
+ {id:'ig',ic:'📈',t:'Grado de inversión',d:'Alcanza el rating BBB−',n:11,v:()=>Math.max(notchOf(S.xp),S.prest?20:0)},
+ {id:'tA',ic:'👑',t:'Triple A',d:'Alcanza el rating AAA',n:20,v:()=>Math.max(notchOf(S.xp),S.prest?20:0)},
+ {id:'pr',ic:'⭐',t:'Reestructurado',d:'Gana tu primera estrella de prestigio',n:1,v:()=>S.prest}
+];
+function checkAch(silentSave){let got=false;ACH.forEach(a=>{if(!S.badges.includes(a.id)&&a.v()>=a.n){S.badges.push(a.id);toast('🏅 Logro: '+a.t,a.d+' · +25 XP');S.xp+=25;S.life+=25;got=true}});shelf();if(got&&!silentSave)save()}
+function shelf(){$('achN').textContent=S.badges.length+'/'+ACH.length;$('shelf').innerHTML=ACH.map(a=>{const on=S.badges.includes(a.id),v=Math.min(a.v(),a.n);return `<div class="ach${on?' on':''}"><div class="ic" aria-hidden="true">${a.ic}</div><div><b>${esc(a.t)}</b><small>${esc(a.d)}</small><div class="pr">${on?'Desbloqueado':a.id==='ig'||a.id==='tA'?'Ahora: '+esc(NOTCH[notchOf(S.xp)]):esc(nf(v,0)+' / '+nf(a.n,0))}</div></div></div>`}).join('')}
+
+/* =========== ladder & locks =========== */
+function ladder(){
+ const n=notchOf(S.xp);
+ $('ladder').innerHTML=TIERS.map((t,i)=>{const here=n>=t.from&&n<=t.to;let h=`<div class="tier${here?' here':''}"><h3>${esc(t.name)}</h3><small>${esc(t.title)}</small><div class="notches">`;
+  for(let k=t.from;k<=t.to;k++)h+=`<span class="notch${k<n?' done':k===n?' cur':''}" title="${TH[k]} XP">${esc(NOTCH[k])}</span>`;
+  h+='</div>';if(t.perk)h+=`<div class="perk"><b>Ventaja</b>${esc(t.perk)}</div>`;return h+'</div>'}).join('');
+ $('restr').disabled=n<20;$('restrT').textContent=n<20?'Disponible al alcanzar AAA. Te faltan '+nf(TH[20]-S.xp,0)+' XP.':'Vuelves a C con la estrella '+(S.prest+1)+' y +10 % de XP para siempre. Tus sellos, logros y récords se quedan.';
+}
+$('restr').addEventListener('click',()=>{const b=$('restr');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Pulsa otra vez para confirmar';return}b.dataset.c='';b.textContent='★ Reestructurar mi deuda';S.prest++;S.xp=0;checkAch();save();hud();confetti();toast('★ Deuda reestructurada','Estrella de prestigio '+S.prest+': ahora ganas más XP')});
+function locks(){const n=notchOf(S.xp)+(S.prest?99:0);document.querySelectorAll('.lock').forEach(l=>{const need=+l.dataset.need;if(n>=need){l.hidden=true;l.parentElement.removeAttribute('inert')}else{l.hidden=false;l.innerHTML=`<div class="rbadge t${tierOf(need)}">${esc(NOTCH[need])}</div><b>Bloqueado</b><span>Se desbloquea al alcanzar ${esc(NOTCH[need])}. Te faltan ${nf(TH[need]-S.xp,0)} XP.</span>`}});
+ const ex=n>=5;$('hlExp').disabled=!ex;$('hlExpL').title=ex?'':'Se desbloquea en B−';$('hlExpL').style.opacity=ex?1:.5;if(!ex)$('hlExp').checked=false}
+
+/* =========== KPIs =========== */
+const withDebt=all.filter(([,c])=>c.debt!=null);
+const tot=withDebt.reduce((s,[,c])=>s+c.debt,0);
+$('kTot').textContent=nf(tot/1000,1)+' bill. $';$('kTotTitle').textContent=nf(tot/1000,1);$('kN').textContent=withDebt.length;
+const bigs=withDebt.filter(([,c])=>c.gdp>500).sort((a,b)=>b[1].dg-a[1].dg)[0];
+$('kJp').textContent=pct(bigs[1].dg,0);$('kJpL').textContent=bigs[1].n+': mayor ratio entre economías de más de 500 mil M$';
+const bs=all.filter(([,c])=>c.b).sort((a,b)=>a[1].b.y10-b[1].b.y10);
+$('kY').textContent=nf(bs[0][1].b.y10,2)+'–'+nf(bs.at(-1)[1].b.y10,1)+' %';$('kYL').textContent='bono a 10 años: de '+bs[0][1].n+' a '+bs.at(-1)[1].n;
+
+/* =========== map controls =========== */
+let metric='dg';try{const s=localStorage.getItem('dm-metric');if(s&&M[s])metric=s}catch(e){}
+let sel=null;
+const seg=$('seg');
+function segs(){seg.innerHTML=Object.entries(M).map(([k,m])=>`<button data-k="${k}" aria-pressed="${k===metric}">${esc(m.lab)}${S.metrics.includes(k)?'':'<i>nuevo</i>'}</button>`).join('')}
+function setMetric(k,src){metric=k;try{localStorage.setItem('dm-metric',k)}catch(er){}if(!S.metrics.includes(k)){S.metrics.push(k);gain(5,src)}segs();paint();legend()}
+seg.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setMetric(b.dataset.k,b)});
+const byName={};all.forEach(([k,c])=>byName[c.n.toLowerCase()]=k);
+$('dl').innerHTML=all.map(([,c])=>c.n).sort((a,b)=>a.localeCompare(b,'es')).map(n=>`<option value="${esc(n)}">`).join('');
+const q=$('q');
+q.addEventListener('change',()=>{const k=byName[q.value.trim().toLowerCase()];if(k)select(k,true)});
+q.addEventListener('keydown',e=>{if(e.key==='Enter'){const v=q.value.trim().toLowerCase();const k=byName[v]||Object.keys(byName).filter(n=>n.startsWith(v)).map(n=>byName[n])[0];if(k)select(k,true)}});
+$('rnd').addEventListener('click',()=>{const left=all.filter(([k,c])=>!S.seen.includes(k)&&c.dg!=null);if(!left.length){toast('¡Pasaporte completo!','Has visitado todos los países con datos');return}select(pickR(left)[0],true)});
+
+/* =========== map =========== */
+const colorOf=k=>{const c=D[k];if(!c)return null;const m=M[metric],v=m.get(c);if(v==null)return null;let i=0;while(i<m.th.length&&v>=m.th[i])i++;return m.pal[i]};
+function legend(){const m=M[metric];let h=`<span class="t">${esc(m.lab)}</span>`;
+ m.pal.forEach((p,i)=>{const lo=i===0?'< '+m.f(m.th[0]):i===m.pal.length-1?'≥ '+m.f(m.th[i-1]):m.f(m.th[i-1]);h+=`<span class="lab"><i style="background:${p}"></i><em>${esc(lo)}</em></span>`});
+ h+=`<span class="nd"><i style="background:var(--nod)"></i>sin dato</span><span class="sv"><i></i>sellado</span>`;$('legend').innerHTML=h}
+const mapEl=$('map'),tip=$('tip');
+let svg,g,proj,path,feats=[],zoom;
+const isoOf=f=>{let id=f.id;if(ALIAS[id]!==undefined)id=ALIAS[id];return id};
+function initMap(){
+ if(!window.WORLD||!window.topojson||!window.d3||!d3.geoNaturalEarth1){mapEl.insertAdjacentHTML('beforeend','<p style="padding:24px">No se pudo cargar el mapa. La tabla y los juegos siguen funcionando.</p>');return}
+ const key=Object.keys(WORLD.objects)[0];
+ feats=topojson.feature(WORLD,WORLD.objects[key]).features.filter(f=>f.id!=='ATA');
+ svg=d3.select(mapEl).insert('svg',':first-child').attr('role','img').attr('aria-label','Mapa mundial coloreado por el indicador elegido');
+ g=svg.append('g');
+ zoom=d3.zoom().scaleExtent([1,12]).on('zoom',e=>g.attr('transform',e.transform));
+ svg.call(zoom);
+ $('zin').onclick=()=>svg.transition().call(zoom.scaleBy,1.6);
+ $('zout').onclick=()=>svg.transition().call(zoom.scaleBy,1/1.6);
+ $('zr').onclick=()=>svg.transition().call(zoom.transform,d3.zoomIdentity);
+ const ro=new ResizeObserver(draw);ro.observe(mapEl);
+}
+function draw(){
+ if(!svg)return;const W=mapEl.clientWidth,H=mapEl.clientHeight;
+ proj=d3.geoNaturalEarth1().fitExtent([[8,8],[W-8,H-8]],{type:'FeatureCollection',features:feats});
+ path=d3.geoPath(proj);
+ g.selectAll('path.c').data(feats,f=>f.id).join('path').attr('class','c').attr('d',path)
+  .on('mousemove',(e,f)=>hover(e,isoOf(f),f.properties&&f.properties.name)).on('mouseleave',()=>tip.style.opacity=0)
+  .on('click',(e,f)=>{const k=isoOf(f);if(D[k])select(k)});
+ const have=new Set(feats.map(isoOf));
+ const dots=Object.entries(DOTS).filter(([k])=>D[k]&&!have.has(k));
+ g.selectAll('circle.dot').data(dots,d=>d[0]).join('circle').attr('class','dot').attr('r',4.5)
+  .attr('cx',d=>proj(d[1])[0]).attr('cy',d=>proj(d[1])[1])
+  .on('mousemove',(e,d)=>hover(e,d[0])).on('mouseleave',()=>tip.style.opacity=0).on('click',(e,d)=>select(d[0]));
+ paint();
+}
+function paint(){
+ if(!g)return;
+ g.selectAll('path.c').attr('fill',f=>colorOf(isoOf(f))||'var(--nod)').classed('sel',f=>isoOf(f)===sel).classed('seen',f=>isoOf(f)!==sel&&S.seen.includes(isoOf(f)));
+ g.selectAll('circle.dot').attr('fill',d=>colorOf(d[0])||'var(--nod)').classed('sel',d=>d[0]===sel);
+ g.selectAll('.seen').raise();g.selectAll('.sel').raise();
+}
+function hover(e,k,fallback){
+ const c=D[k],m=M[metric];const r=mapEl.getBoundingClientRect();
+ let h=`<b>${esc(c?c.n:(fallback||k))}</b>${c&&S.seen.includes(k)?' ✓':''}<br>`;
+ if(!c)h+='Sin datos';else{const v=m.get(c);h+=esc(m.lab)+': '+esc(v==null?'sin dato':m.fl(v));
+  if(metric!=='dg'&&c.dg!=null)h+='<br>Deuda/PIB: '+esc(pct(c.dg,1));if(metric!=='y10'&&c.b)h+='<br>Bono 10 años: '+esc(pct(c.b.y10,2));
+  if(!S.seen.includes(k))h+='<br><b>Pulsa para sellar · +10 XP</b>'}
+ tip.innerHTML=h;tip.style.opacity=1;
+ let x=e.clientX-r.left+14,y=e.clientY-r.top+14;const tw=tip.offsetWidth,th=tip.offsetHeight;
+ if(x+tw>r.width-4)x=e.clientX-r.left-tw-14;if(y+th>r.height-4)y=e.clientY-r.top-th-14;
+ tip.style.left=Math.max(4,x)+'px';tip.style.top=Math.max(4,y)+'px';
+}
+
+/* =========== country sheet =========== */
+function select(k,scroll,quiet){
+ sel=k;let fresh=false;
+ if(!quiet&&!S.seen.includes(k)){S.seen.push(k);fresh=true}
+ paint();card(k,fresh);rows();
+ if(fresh)gain(10,$('card'));
+ if(scroll)$('atlas').scrollIntoView({behavior:RM()?'auto':'smooth',block:'start'});
+}
+function card(k,fresh){
+ const c=D[k],el=$('card'),seen=S.seen.includes(k);
+ let h=`<h2>${esc(c.n)}${c.b&&c.b.r?`<span class="rt" title="Rating S&P">${esc(c.b.r)}</span>`:''}${seen?`<span class="stamp${fresh?' new':''}">SELLADO</span>`:''}</h2>`;
+ h+=`<p class="sub">${c.dg!=null?'Datos del FMI para '+c.yr+(c.yr===2025?' (último disponible)':' (previsión)'):'El FMI no publica deuda para este país'}</p>`;
+ if(c.dg!=null){
+  const w=Math.min(100,c.dg/250*100),mk=WORLD_RATIO/250*100;
+  h+=`<div class="big">${esc(pct(c.dg,1))}<small>del PIB</small></div>`;
+  if(c.dg0!=null){const d=c.dg-c.dg0;h+=`<div class="chg">${d>0?'▲':d<0?'▼':'='} ${esc(nf(Math.abs(d),1))} puntos frente a 2025 (${esc(pct(c.dg0,1))})</div>`}
+  h+=`<div class="meter" aria-hidden="true"><span style="width:${w}%"></span><u style="left:${mk}%"></u></div><div class="mlab"><span>0 %</span><span>media mundial 94,6 %</span><span>250 %+</span></div>`;
+  h+=`<dl class="kv" style="margin-top:14px"><dt>Deuda pública</dt><dd>${esc(money(c.debt))}</dd><dt>PIB nominal</dt><dd>${esc(money(c.gdp))}</dd>`;
+  const rank=withDebt.slice().sort((a,b)=>b[1].dg-a[1].dg).findIndex(x=>x[0]===k)+1;
+  h+=`<dt>Puesto por deuda/PIB</dt><dd>${rank}.º de ${withDebt.length}</dd><dt>Cuota de la deuda mundial</dt><dd>${esc(pct(c.debt/tot*100,c.debt/tot*100<1?2:1))}</dd></dl>`;
+ } else if(c.gdp!=null){h+=`<dl class="kv"><dt>PIB nominal</dt><dd>${esc(money(c.gdp))}</dd></dl>`}
+ h+='<h3>Bonos del Estado</h3>';
+ if(!c.b){h+='<p class="none">No hay un bono soberano a 10 años con cotización diaria de referencia para este país.</p>'}
+ else{const b=c.b;
+  if(b.y2!=null)h+=`<div class="fig curve" id="cv"></div>`;
+  h+=`<dl class="kv"><dt>Rentabilidad 10 años${b.ap?' (ref. aprox.)':''}</dt><dd>${esc(pct(b.y10,3))}</dd>`;
+  if(b.y5!=null)h+=`<dt>Rentabilidad 5 años</dt><dd>${esc(pct(b.y5,2))}</dd><dt>Rentabilidad 2 años</dt><dd>${esc(pct(b.y2,2))}</dd><dt>Pendiente 10–2 años</dt><dd>${esc(bp((b.y10-b.y2)*100))}${b.y10<b.y2?' · invertida':''}</dd>`;
+  h+=`<dt>Tipo oficial del banco central</dt><dd>${esc(pct(b.pr,2))}</dd><dt>Prima de riesgo vs Bund</dt><dd>${esc(bp(b.sb))}</dd><dt>Diferencial vs EE. UU.</dt><dd>${esc(bp(b.su))}</dd>`;
+  h+=`<dt>CDS 5 años</dt><dd>${b.cds!=null?esc(nf(b.cds,1)+' pb'):'—'}</dd><dt>Prob. de impago implícita</dt><dd>${b.pd!=null?esc(pct(b.pd,2)):'—'}</dd><dt>Rating S&amp;P</dt><dd>${esc(b.r||'sin rating')}</dd></dl>`;
+  h+='<p class="note">Cierre del 3 dic. 2026.</p>';
+ }
+ el.innerHTML=h;
+ if(c.b&&c.b.y2!=null&&window.d3&&d3.scaleLinear)curve($('cv'),c.b);
+}
+function curve(box,b){
+ const s=d3.select(box).append('svg'),pts=[[2,b.y2],[5,b.y5],[10,b.y10]];
+ const W=box.clientWidth,H=box.clientHeight,mL=40,mR=30,mT=16,mB=24;
+ const lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1])),pad=Math.max(.25,(hi-lo)*.25);
+ const x=d3.scaleLinear([2,10],[mL,W-mR]),y=d3.scaleLinear([lo-pad,hi+pad],[H-mB,mT]).nice(4);
+ s.append('g').selectAll('line').data(y.ticks(4)).join('line').attr('x1',mL).attr('x2',W-mR).attr('y1',y).attr('y2',y).attr('stroke','var(--line)');
+ s.append('g').selectAll('text').data(y.ticks(4)).join('text').attr('x',mL-6).attr('y',d=>y(d)+4).attr('text-anchor','end').attr('font-size',12).attr('fill','var(--mute)').text(d=>nf(d,1)+'%');
+ s.append('g').selectAll('text').data(pts).join('text').attr('x',d=>x(d[0])).attr('y',H-6).attr('text-anchor','middle').attr('font-size',12).attr('fill','var(--mute)').text(d=>d[0]+' años');
+ s.append('path').attr('d',d3.line(d=>x(d[0]),d=>y(d[1]))(pts)).attr('fill','none').attr('stroke','#ff2fb3').attr('stroke-width',2);
+ s.append('g').selectAll('circle').data(pts).join('circle').attr('cx',d=>x(d[0])).attr('cy',d=>y(d[1])).attr('r',4.5).attr('fill','#ff2fb3').attr('stroke','var(--bg)').attr('stroke-width',2)
+  .append('title').text(d=>d[0]+' años: '+nf(d[1],2)+' %');
+}
+
+/* =========== duel engine (shared) =========== */
+const HL=[
+ {k:'dg',q:'¿Qué país tiene <b>más deuda pública en % de su PIB</b>?',get:c=>c.dg,f:v=>pct(v,1),pool:all.filter(([,c])=>c.dg!=null&&c.gdp>20)},
+ {k:'debt',q:'¿Qué país debe <b>más dinero en total</b> (en dólares)?',get:c=>c.debt,f:money,pool:all.filter(([,c])=>c.debt!=null&&c.gdp>40)},
+ {k:'y10',q:'¿Qué bono a 10 años <b>paga más rentabilidad</b>?',get:c=>c.b&&c.b.y10,f:v=>pct(v,2),pool:all.filter(([,c])=>c.b)},
+ {k:'cds',q:'¿Qué país tiene <b>más riesgo de impago</b> según su CDS?',get:c=>c.b&&c.b.cds,f:v=>nf(v,1)+' pb',pool:all.filter(([,c])=>c.b&&c.b.cds!=null)},
+ {k:'sb',q:'¿Qué país paga <b>más prima de riesgo</b> frente a Alemania?',get:c=>c.b&&c.b.sb,f:bp,pool:all.filter(([,c])=>c.b&&c.b.sb!==0)}
+];
+function makeDuel(r){r=r||Math.random;const t=pickR(HL,r);let a,b,i=0;do{a=pickR(t.pool,r);b=pickR(t.pool,r);i++}while((a[0]===b[0]||t.get(a[1])===t.get(b[1]))&&i<200);return{t,a,b}}
+function duelUI(host,du,opt,onPick){
+ host.innerHTML=`<p class="qq">${du.t.q}</p><div class="duel"><button class="pick" data-s="a"></button><span class="vs">VS</span><button class="pick" data-s="b"></button></div><p class="fb" aria-live="polite"></p>`;
+ const ps=host.querySelectorAll('.pick');
+ [[ps[0],du.a],[ps[1],du.b]].forEach(([el,[k,c]])=>{const hint=opt.expert?'Sin pistas':(c.b&&c.b.r?'Rating '+c.b.r:'Sin rating de referencia')+(du.t.k!=='dg'&&c.dg!=null?' · deuda '+pct(c.dg,0)+' PIB':'');
+  el.innerHTML=`<b>${esc(c.n)}</b><small>${esc(hint)}</small><span class="val">?</span>`});
+ let done=false;
+ ps.forEach(el=>el.addEventListener('click',()=>{if(done)return;done=true;const va=du.t.get(du.a[1]),vb=du.t.get(du.b[1]),win=va>vb?'a':'b',ok=el.dataset.s===win;
+  ps.forEach(p=>{p.setAttribute('aria-disabled','true');p.classList.add(p.dataset.s===win?'win':'lose');count(p.querySelector('.val'),p.dataset.s==='a'?va:vb,du.t.f,opt.fast)});
+  onPick(ok,el,host.querySelector('.fb'),win==='a'?du.a[1].n:du.b[1].n)}));
+ return ps;
+}
+function count(el,v,f,fast){let t0=null;const dur=RM()||fast?0:600;
+ const step=ts=>{if(!t0)t0=ts;const p=dur?Math.min(1,(ts-t0)/dur):1;el.textContent=f(v*(1-Math.pow(1-p,3)));if(p<1)requestAnimationFrame(step)};requestAnimationFrame(step)}
+
+/* =========== daily challenge =========== */
+function daily(){
+ const today=dayStr(),r=seeded('atlas-'+today),list=[];for(let i=0;i<5;i++)list.push(makeDuel(r));
+ if(S.daily.day!==today){S.daily.day=today;S.daily.res=[]}
+ if(window.__dkBadge)window.__dkBadge(S.daily.res.length>=5);
+ $('dDate').textContent='Reto del '+new Date().toLocaleDateString('es-ES',{day:'numeric',month:'long'});
+ $('dStreak').textContent='🔥 '+dailyLive()+(dailyLive()===1?' día':' días');
+ const res=S.daily.res,done=res.length>=5;$('dScore').textContent=res.filter(Boolean).length+'/5';
+ const body=$('dBody');const dots='<div class="dots" aria-hidden="true">'+[0,1,2,3,4].map(i=>`<i class="${res[i]===true?'ok':res[i]===false?'ko':i===res.length?'on':''}"></i>`).join('')+'</div>';
+ if(done){const ok=res.filter(Boolean).length;body.innerHTML=`<p class="qq" style="min-height:0">Reto de hoy completado: <b>${ok} de 5</b> aciertos. Vuelve mañana para mantener tu racha de ${dailyLive()} ${dailyLive()===1?'día':'días'}.</p>${dots}`;return}
+ body.innerHTML='<div id="dDuel"></div><div class="grow"><button class="btn pri" id="dNext" hidden>Siguiente →</button></div>'+dots;
+ duelUI($('dDuel'),list[res.length],{},(ok,el,fb,winner)=>{
+  res.push(ok);fb.className='fb '+(ok?'ok':'ko');fb.textContent=ok?'¡Correcto! +15 XP':'Fallo. Ganaba '+winner+'.';
+  if(ok)gain(15,el);
+  if(res.length>=5){const y=yest();if(S.daily.last!==today){S.daily.streak=S.daily.last===y?S.daily.streak+1:1;S.daily.last=today;S.daily.best=Math.max(S.daily.best,S.daily.streak)}
+   const bonus=30+10*Math.min(S.daily.streak,7)+(res.every(Boolean)?40:0);setTimeout(()=>{gain(bonus,$('gD'));toast('📅 Reto del día completado',res.filter(Boolean).length+'/5 · racha de '+S.daily.streak+' días · +'+bonus+' XP base');if(res.every(Boolean))confetti()},500)}
+  save();$('dScore').textContent=res.filter(Boolean).length+'/5';
+  const nx=$('dNext');nx.hidden=false;nx.textContent=res.length>=5?'Ver resultado':'Siguiente →';nx.onclick=daily;nx.focus();
+  const ds=$('dBody').querySelectorAll('.dots i');ds.forEach((d,i)=>d.className=res[i]===true?'ok':res[i]===false?'ko':i===res.length?'on':'');
+ });
+}
+
+/* =========== game 1: who owes more =========== */
+let hl=null,streak=0;
+function hlNew(){
+ hl=makeDuel();const expert=$('hlExp').checked;
+ duelUI($('hlBody'),hl,{expert},(ok,el,fb,winner)=>{
+  if(ok){streak++;const pts=(10+Math.min(streak-1,5)*2)*(expert?2:1);fb.className='fb ok';fb.textContent='¡Correcto! '+(streak>1?'Racha de '+streak+'. ':'')+'+'+pts+' XP base';if(streak>S.hlBest)S.hlBest=streak;if(expert)S.expertWins++;gain(pts,el)}
+  else{fb.className='fb ko';fb.textContent='¡Fallaste! '+(streak>1?'Se rompe tu racha de '+streak+'. ':'')+'Ganaba '+winner+'.';streak=0;save()}
+  $('hlStreak').textContent='Racha '+streak;$('hlBest').textContent='Récord '+S.hlBest;$('sStreak').textContent=S.hlBest;
+  $('hlNext').disabled=false;$('hlMap').disabled=false;$('hlNext').focus();
+ });
+ $('hlNext').disabled=true;$('hlMap').disabled=true;$('hlStreak').textContent='Racha '+streak;$('hlBest').textContent='Récord '+S.hlBest;
+}
+$('hlNext').addEventListener('click',hlNew);
+$('hlExp').addEventListener('change',()=>{if(!hl||$('hlBody').querySelector('[aria-disabled]')===null)hlNew()});
+$('hlMap').addEventListener('click',()=>{setMetric(hl.t.k);select(hl.a[0],true)});
+
+/* =========== game 2: guess the number =========== */
+const GPOOL=all.filter(([,c])=>c.dg!=null&&c.dg<=250&&c.gdp>15);
+let gs={round:1,score:0,cur:null,done:false};
+const gsDots=()=>{$('gsDots').innerHTML=[1,2,3,4,5].map(i=>`<i class="${i<gs.round||(i===gs.round&&gs.done)?'on':''}"></i>`).join('')};
+function gsNew(){gs.cur=pickR(GPOOL);gs.done=false;$('gsC').textContent=gs.cur[1].n;$('gsR').value=100;$('gsR').disabled=false;gsShow();
+ $('gsS').innerHTML='<div class="ax"></div>';$('gsFb').textContent='';$('gsFb').className='fb';$('gsGo').disabled=false;$('gsNext').disabled=true;$('gsNext').textContent='Siguiente →';
+ $('gsRound').textContent='Ronda '+gs.round+'/5 · '+gs.score+' pts';$('gsBest').textContent='Récord '+S.gsBest;gsDots()}
+const gsShow=()=>$('gsV').textContent=$('gsR').value+' %';
+$('gsR').addEventListener('input',gsShow);
+$('gsGo').addEventListener('click',()=>{
+ if(gs.done)return;gs.done=true;const g=+$('gsR').value,v=gs.cur[1].dg,err=Math.abs(g-v),pts=Math.max(0,Math.round(100-err*2.5));
+ gs.score+=pts;$('gsR').disabled=true;$('gsGo').disabled=true;
+ const pos=x=>Math.min(100,Math.max(0,x/250*100));
+ $('gsS').innerHTML=`<div class="ax"></div><div class="mk" style="left:${pos(g)}%;color:var(--mute)">tú ${g}</div><div class="mk" style="left:${pos(v)}%;color:var(--gd)">real ${esc(nf(v,1))}</div>`;
+ const fb=$('gsFb');fb.className='fb '+(pts>=60?'ok':'ko');
+ fb.textContent=(err<3?'¡Diana! ':pts>=80?'¡Muy cerca! ':pts>=50?'No está mal. ':'Lejos… ')+'Error de '+nf(err,1)+' puntos: +'+pts+' pts.';
+ if(err<3)S.snipe=1;
+ if(gs.round>=5&&gs.score>S.gsBest){S.gsBest=gs.score;toast('¡Nuevo récord en Adivina la cifra!',gs.score+' puntos')}
+ gain(Math.max(2,Math.round(pts/5)),$('gsGo'));
+ $('gsRound').textContent='Ronda '+gs.round+'/5 · '+gs.score+' pts';$('gsBest').textContent='Récord '+S.gsBest;gsDots();
+ $('gsNext').textContent=gs.round>=5?'Nueva partida ↻':'Siguiente →';$('gsNext').disabled=false;$('gsNext').focus();
+});
+$('gsNext').addEventListener('click',()=>{if(gs.round>=5){gs={round:1,score:0,cur:null,done:false}}else gs.round++;gsNew()});
+
+/* =========== game 3: order the ladder =========== */
+const LA=[
+ {q:'Ordena de <b>más a menos deuda sobre el PIB</b>.',get:c=>c.dg,f:v=>pct(v,0),pool:all.filter(([,c])=>c.dg!=null&&c.gdp>40)},
+ {q:'Ordena de <b>mayor a menor rentabilidad del bono a 10 años</b>.',get:c=>c.b&&c.b.y10,f:v=>pct(v,2),pool:all.filter(([,c])=>c.b)},
+ {q:'Ordena de <b>más a menos deuda total</b> en dólares.',get:c=>c.debt,f:money,pool:all.filter(([,c])=>c.debt!=null&&c.gdp>60)}
+];
+let la=null;
+function laNew(){
+ const t=pickR(LA),set=new Map();while(set.size<4){const x=pickR(t.pool);set.set(x[0],x)}
+ la={t,items:[...set.values()],done:false};$('laQ').innerHTML=t.q;$('laFb').textContent='';$('laFb').className='fb';$('laGo').disabled=false;$('laNext').disabled=true;$('laBest').textContent='Récord '+S.laBest+'/4';laDraw();
+}
+function laDraw(res){
+ $('laL').innerHTML=la.items.map(([k,c],i)=>`<li class="${res?(res[i]?'ok':'ko'):''}"><span class="pos">${i+1}</span><b>${esc(c.n)}</b>${la.done?`<span class="v">${esc(la.t.f(la.t.get(c)))}</span><span></span>`:`<button class="btn" data-i="${i}" data-d="-1" aria-label="Subir ${esc(c.n)}" ${i===0?'disabled':''}>↑</button><button class="btn" data-i="${i}" data-d="1" aria-label="Bajar ${esc(c.n)}" ${i===3?'disabled':''}>↓</button>`}</li>`).join('');
+}
+$('laL').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||la.done)return;const i=+b.dataset.i,j=i+ +b.dataset.d;[la.items[i],la.items[j]]=[la.items[j],la.items[i]];laDraw();const nb=$('laL').querySelector(`button[data-i="${j}"][data-d="${b.dataset.d}"]`)||$('laL').querySelector(`button[data-i="${j}"]`);if(nb)nb.focus()});
+$('laGo').addEventListener('click',()=>{
+ if(la.done)return;const ord=la.items.slice().sort((a,b)=>la.t.get(b[1])-la.t.get(a[1])),res=la.items.map((x,i)=>x[0]===ord[i][0]),ok=res.filter(Boolean).length;
+ la.done=true;laDraw(res);if(ok>S.laBest)S.laBest=ok;if(ok===4)S.laPerfect=1;
+ const fb=$('laFb');fb.className='fb '+(ok>=3?'ok':'ko');fb.textContent=ok===4?'¡Escalera perfecta! +60 XP base':ok+' de 4 en su sitio. +'+Math.max(2,ok*10)+' XP base';
+ gain(ok===4?60:Math.max(2,ok*10),$('laGo'));if(ok===4)confetti();
+ $('laBest').textContent='Récord '+S.laBest+'/4';$('laGo').disabled=true;$('laNext').disabled=false;$('laNext').focus();
+});
+$('laNext').addEventListener('click',laNew);
+
+/* =========== game 4: time attack =========== */
+let ru=null;
+function ruStart(){
+ ru={left:60,score:0,xp:0,end:Date.now()+60000,iv:null};$('ruNow').textContent='0 aciertos';
+ ru.iv=setInterval(()=>{const l=Math.max(0,(ru.end-Date.now())/1000);const t=$('ruT');t.firstElementChild.style.width=(l/60*100)+'%';t.classList.toggle('low',l<10);if(l<=0)ruEnd()},200);
+ ruNext();
+}
+function ruNext(){
+ const host=$('ruBody');host.innerHTML='<div id="ruD"></div>';
+ duelUI($('ruD'),makeDuel(),{fast:true},(ok,el,fb,winner)=>{
+  if(ok){ru.score++;ru.xp+=4;fb.className='fb ok';fb.textContent='¡Bien!'}else{ru.end-=3000;fb.className='fb ko';fb.textContent='−3 s · ganaba '+winner}
+  $('ruNow').textContent=ru.score+' aciertos';setTimeout(()=>{if(ru&&ru.iv)ruNext()},ok?350:800);
+ });
+}
+function ruEnd(){
+ clearInterval(ru.iv);ru.iv=null;const sc=ru.score,best=sc>S.ruBest;if(best)S.ruBest=sc;
+ $('ruBody').innerHTML=`<p class="rushbig">${sc} aciertos</p><p class="fb ${best?'ok':''}">${best?'¡Nuevo récord!':'Tu récord: '+S.ruBest}</p><div class="grow"><button class="btn gold" id="ruGo">↻ Otra vez</button></div>`;
+ $('ruGo').addEventListener('click',ruStart);$('ruBest').textContent='Récord '+S.ruBest;
+ gain(Math.max(2,ru.xp),$('g4'));ru=null;
+}
+$('ruGo').addEventListener('click',ruStart);
+
+/* =========== leaderboard =========== */
+let lbUnsub=null,lbRows=[];
+async function lbRender(){
+ const ol=$('lb');
+ if(!cloud.ok){ol.innerHTML=STANDALONE?'<li class="lbmsg">La clasificación en vivo y la sincronización entre dispositivos funcionan en la versión del atlas dentro de Claude. Aquí tu progreso se guarda en este navegador.</li>':'<li class="lbmsg">La clasificación aparece cuando abres el atlas desde claude.ai con tu sesión iniciada.</li>';return}
+ if(!lbRows.length){ol.innerHTML='<li class="lbmsg">Aún no hay nadie en la clasificación. ¡Gana experiencia para estrenarla!</li>';return}
+ let names={};try{const ids=lbRows.map(r=>r.id);names=await cloud.user.profiles(ids)||{}}catch(e){}
+ ol.innerHTML=lbRows.map((r,i)=>{const d=r.data,nt=Math.max(0,Math.min(20,+d.notch||0)),me=r.id===cloud.uid,nm=me?'Tú':((names[r.id]&&names[r.id].name)||'Inversor anónimo');
+  return `<li class="${me?'me':''}"><span class="n">${i+1}</span><svg class="sprite" viewBox="0 0 12 13" shape-rendering="crispEdges" aria-hidden="true">${sprite(tierOf(nt))}</svg><span class="who">${esc(nm)}<small>${'★'.repeat(Math.min(9,+d.prest||0))} ${esc(TIERS[tierOf(nt)].title)} · ${nf(+d.stamps||0,0)} sellos</small></span><span class="rbadge t${tierOf(nt)}${nt>=17?' gold':''}">${esc(NOTCH[nt])}</span><span class="xp">${nf(+d.life||0,0)} XP</span></li>`}).join('');
+}
+function lbStart(){
+ if(lbUnsub)return;const t=setTimeout(()=>{if(!lbRows.length)$('lb').innerHTML='<li class="lbmsg">La clasificación tarda en responder. Puede que los datos aún no estén disponibles.</li>'},10000);
+ lbUnsub=cloud.db.collection('leaders').orderBy('life','desc').limit(25).onSnapshot(s=>{clearTimeout(t);lbRows=s.docs.filter(d=>d.exists).map(d=>({id:d.id,data:d.data()||{}}));lbRender()},e=>{clearTimeout(t);$('lb').innerHTML='<li class="lbmsg">No se pudo cargar la clasificación.</li>'});
+}
+$('lbOpt').addEventListener('change',()=>{S.board=$('lbOpt').checked;save()});
+
+/* =========== reset =========== */
+$('rst').addEventListener('click',()=>{const b=$('rst');if(b.dataset.c!=='1'){b.dataset.c='1';b.textContent='Pulsa otra vez para confirmar el borrado';return}
+ const keepBoard=S.board;S=blank();S.board=keepBoard;save();b.dataset.c='';b.textContent='Borrar mi progreso y empezar de cero';hud();shelf();paint();rows();daily();segs();toast('Progreso borrado','Vuelves a empezar en C')});
+
+/* =========== ledger =========== */
+const COLS=[['n','País',c=>c.n],['dg','Deuda / PIB',c=>c.dg],['debt','Deuda (USD)',c=>c.debt],['gdp','PIB (USD)',c=>c.gdp],['r','Rating',c=>c.b&&c.b.r],['y10','Bono 10 a.',c=>c.b&&c.b.y10],['sb','Prima vs Bund',c=>c.b&&c.b.sb],['cds','CDS 5 a.',c=>c.b&&c.b.cds]];
+const RORD=['AAA','AA+','AA','AA-','A+','A','A-','BBB+','BBB','BBB-','BB+','BB','BB-','B+','B','B-','CCC+','CCC','NR'];
+let sk='dg',sd=-1;
+const thr=$('th');
+function heads(){thr.innerHTML=COLS.map(([k,l])=>`<th scope="col" aria-sort="${k===sk?(sd>0?'ascending':'descending'):'none'}"><button data-k="${k}">${esc(l)}${k===sk?(sd>0?' ▲':' ▼'):''}</button></th>`).join('')}
+thr.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.dataset.k;if(k===sk)sd=-sd;else{sk=k;sd=k==='n'||k==='r'?1:-1}rows()});
+$('onlyB').addEventListener('change',rows);$('onlyN').addEventListener('change',rows);
+function rows(){
+ heads();const get=COLS.find(c=>c[0]===sk)[2];
+ const list=all.filter(([k,c])=>(!$('onlyB').checked||c.b)&&(!$('onlyN').checked||!S.seen.includes(k))).sort((a,b)=>{let va=get(a[1]),vb=get(b[1]);
+  if(sk==='r'){va=va?RORD.indexOf(va):null;vb=vb?RORD.indexOf(vb):null}
+  if(va==null&&vb==null)return 0;if(va==null)return 1;if(vb==null)return -1;
+  return (typeof va==='string'?va.localeCompare(vb,'es'):va-vb)*sd});
+ $('tbody').innerHTML=list.map(([k,c])=>`<tr data-k="${k}" tabindex="0"><td>${S.seen.includes(k)?'<span class="ok" aria-label="sellado">✓</span>':''}${esc(c.n)}</td><td>${esc(c.dg!=null?pct(c.dg,1)+(c.yr===2025?'*':''):'—')}</td><td>${esc(money(c.debt))}</td><td>${esc(money(c.gdp))}</td><td class="${c.b&&c.b.r?'':'m'}">${esc(c.b?(c.b.r||'NR'):'—')}</td><td>${esc(c.b?pct(c.b.y10,2):'—')}</td><td>${esc(c.b?bp(c.b.sb):'—')}</td><td>${esc(c.b&&c.b.cds!=null?nf(c.b.cds,1):'—')}</td></tr>`).join('');
+ $('cnt').textContent=list.length+' países · * dato de 2025';
+}
+const tbody=$('tbody');
+tbody.addEventListener('click',e=>{const t=e.target.closest('tr');if(t)select(t.dataset.k,true)});
+tbody.addEventListener('keydown',e=>{if(e.key==='Enter'){const t=e.target.closest('tr');if(t)select(t.dataset.k,true)}});
+
+/* =========== cloud sync =========== */
+function refreshAll(){$('lbOpt').checked=S.board!==false;hud();shelf();segs();paint();rows();daily()}
+(async()=>{
+ try{
+  if(!window.claude||!claude.use){lbRender();return}
+  const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
+  if(!db||!user){lbRender();return}
+  const uid=await user.id();if(!uid){lbRender();return}
+  cloud={db,user,uid,ro:false,ok:true};
+  syncUI('','Conectando con tu cuenta…');
+  let snap=null;try{snap=await db.doc('data/users/'+uid+'/save').get()}catch(e){}
+  if(snap&&snap.exists){S=merge(S,snap.data()||{});try{localStorage.setItem('dm-game3',JSON.stringify(S))}catch(e){}}
+  refreshAll();dirty=true;await flush();
+  if(!cloud.ro)syncUI('on','Progreso sincronizado con tu cuenta');
+  lbStart();
+ }catch(e){lbRender()}
+})();
+
+/* =========== desktop app & PWA =========== */
+function offerInstall(label,onClick){const box=$('inst'),b=$('instB');box.hidden=false;b.textContent=label;b.onclick=onClick}
+if(STANDALONE){
+ let deferred=null;
+ addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;offerInstall('⬇ Instalar en el escritorio',async()=>{deferred.prompt();const r=await deferred.userChoice.catch(()=>null);if(r&&r.outcome==='accepted'){$('inst').hidden=true;toast('App instalada','Ábrela desde tu escritorio o menú de apps')}deferred=null})});
+ addEventListener('appinstalled',()=>{$('inst').hidden=true});
+ if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}else{
+ (async()=>{let dk=null;try{dk=await claude.use('desktop')}catch(e){}if(!dk)return;
+  if(dk.window){
+   dk.app.dock.setIcon(drawIcon(256,6)).catch(()=>{});
+   dk.window.setOptions({backgroundColor:'#0a0612',minWidth:420,minHeight:560}).catch(()=>{});
+   window.__dkBadge=done=>{dk.app.dock.setBadge(done?'':'!').catch(()=>{})};window.__dkBadge(S.daily.day===dayStr()&&S.daily.res.length>=5);
+   return}
+  const offer=st=>{if(st==='available')offerInstall('⬇ Instalar en el escritorio',()=>dk.install.request().then(r=>{if(r==='installed'){toast('Instalando el atlas','Aparecerá entre tus apps');offer('installed')}}).catch(()=>{}));
+   else if(st==='installed'&&dk.install.open)offerInstall('▶ Abrir la app de escritorio',()=>dk.install.open().catch(()=>{}));else $('inst').hidden=true};
+  offer(await dk.install.state().catch(()=>'unavailable'))})();
+}
+
+/* =========== start =========== */
+$('lbOpt').checked=S.board!==false;
+segs();legend();hud();shelf();initMap();
+select(D.ESP?'ESP':all[0][0],false,true);
+daily();hlNew();gsNew();laNew();
+}
+</script>
+</body>
+</html>
